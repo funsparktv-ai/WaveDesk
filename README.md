@@ -37,6 +37,7 @@ The [setup guide](SETUP.md) covers the first start, updating, removing it, and w
 - **Clear taskbar.** A slider in Settings, off at first. Windows 11 has no setting for this, so WaveDesk loads a small piece (`native/taskbar.dll`) into Windows Explorer. It only changes the taskbar's background, and puts it back when WaveDesk closes. Some antivirus programs may ask about it, and a big Windows update could stop it working.
 - **Dock extras.** Dots for open apps, a right-click menu, and dragging files or shortcuts onto a folder.
 - **System details.** Click the system widget to see what is using the most memory.
+- **Updates.** A window tells you when there is a new version, then downloads it from GitHub, checks its fingerprint and installs it with one click. You can turn it off in Settings.
 - **Settings window.** From the gear in the dock, the tray icon, or quick search.
 - **Stays out of the way.** Drawing stops while windows hide the desktop (one maximised, or several side by side), while the PC is locked and while the screen is off. It runs at half speed on battery and after three minutes without mouse or keyboard use.
 
@@ -60,8 +61,9 @@ The full [privacy policy](PRIVACY.md), [terms of use](TERMS.md) and [licence](LI
 
 Videos, pictures and music you choose stay on your PC.
 
-Your settings, tasks and widgets stay on your PC. What goes out, and only if you use that widget:
+Your settings, tasks and widgets stay on your PC. What goes out, and for the widgets only if you use them:
 
+- **Updates:** once a day WaveDesk asks GitHub for the newest version number. Nothing about you is sent, and you can turn it off.
 - **Weather:** the city you type and its rounded position go to [Open-Meteo](https://open-meteo.com/).
 - **YouTube:** the public channel page, video feed and thumbnails are read without signing in.
 - **Instagram:** your access key is sent only to Meta's official API and never logged. A key you paste is saved encrypted for your Windows account; a key file is read where it is. The account is found from the key. Some keys aren't allowed to say, so the widget's edit window also has a box for the account number.
@@ -85,6 +87,6 @@ Right-click the tray icon to pause the animation, switch the dock off (your norm
 
 ## How it works
 
-`WaveDesk.cs` holds the wallpaper, dock and hover panels. `Widgets.cs` is the widget board and its editor, `Faces.cs` draws each widget, and `Search.cs`, `GameMode.cs`, `Settings.cs`, `Sorter.cs`, `Bots.cs`, `Guide.cs` (guide, system details, text boxes and dates), `Todo.cs` (tasks and YouTube), `Insta.cs` and `Live.cs` (music, weather, open apps) hold the rest, `Back.cs` switches backgrounds and compresses videos, `Player.cs` plays video and music with Windows' own media engine, `Welcome.cs` is the background window and the first start, `Look.cs` holds the colours and the small drawings (`WaveDesk.exe --windows <folder>` saves a picture of every window), and the `shaders` folder draws the picture.
+`WaveDesk.cs` holds the wallpaper, dock and hover panels. `Widgets.cs` is the widget board and its editor, `Faces.cs` draws each widget, and `Search.cs`, `GameMode.cs`, `Settings.cs`, `Sorter.cs`, `Bots.cs`, `Guide.cs` (guide, system details, text boxes and dates), `Todo.cs` (tasks and YouTube), `Insta.cs` and `Live.cs` (music, weather, open apps) hold the rest, `Back.cs` switches backgrounds and compresses videos, `Player.cs` plays video and music with Windows' own media engine, `Update.cs` finds and installs new versions, `Welcome.cs` is the background window and the first start, `Look.cs` holds the colours and the small drawings (`WaveDesk.exe --windows <folder>` saves a picture of every window), and the `shaders` folder draws the picture.
 
 It places its window between the desktop icons and the wallpaper, the same layer that live wallpaper apps use. Hover detection asks Windows' accessibility interface which icon is under the mouse. This depends on how Explorer lays out the desktop, so a big Windows update could break it. Tested on Windows 11 26H2 with one screen, and against a stand-in for the older desktop layout that 23H2 and earlier use.

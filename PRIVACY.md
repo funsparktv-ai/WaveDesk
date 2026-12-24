@@ -2,7 +2,7 @@
 
 Last updated 24 December 2026
 
-**In short:** WaveDesk has no accounts, no ads and no tracking. Nothing you do in it is sent to the people who make it. A few widgets fetch information from other companies, and only if you set them up.
+**In short:** WaveDesk has no accounts, no ads and no tracking. Nothing you do in it is sent to the people who make it. Once a day it asks GitHub if there is a new version, which you can turn off. A few widgets fetch information from other companies, and only if you set them up.
 
 ## What stays on your PC
 
@@ -25,10 +25,11 @@ To do its job, WaveDesk also looks at some things on your PC. It uses them there
 
 ## What is sent, and to whom
 
-Each of these happens only if you use that part of WaveDesk. Like any website you visit, the company on the other end can see your IP address.
+Looking for updates is on until you turn it off with **Tell me about updates** in Settings. Everything else here happens only if you use that part of WaveDesk. Like any website you visit, the company on the other end can see your IP address.
 
 | When you use | What is sent | Who gets it |
 | --- | --- | --- |
+| Updates | A question about the newest version, once a day. Nothing about you or your PC. If you press Update now, the download comes from there too | [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) |
 | Weather | The city you type, then its position rounded to about 1 km | [Open-Meteo](https://open-meteo.com/en/terms) |
 | YouTube | The channel name you type. No sign-in | [Google](https://policies.google.com/privacy) |
 | Instagram | Your access key and account number | [Meta](https://privacycenter.instagram.com/policy) |

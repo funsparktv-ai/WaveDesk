@@ -46,8 +46,11 @@ While the dock is on, your normal desktop icons are hidden. They aren't deleted,
 
 ## Update
 
-- **Setup file:** run the newest `WaveDesk-Setup.exe`. Your settings stay
-- **Zip:** quit WaveDesk, then copy the new files over the old ones. Your settings stay
+WaveDesk looks for a new version once a day and shows a window when there is one. Press **Update now** and it downloads, installs and opens again by itself. Your settings stay. This works for the setup file and the zip.
+
+- **To check yourself:** right-click the WaveDesk icon by the clock and choose **Check for updates**
+- **To turn it off:** switch off **Tell me about updates** in Settings
+- **From version 1.0 or 1.0.1:** these don't have the update window yet. Download the newest file and run it once, or copy the new zip files over the old ones
 
 ## Remove
 

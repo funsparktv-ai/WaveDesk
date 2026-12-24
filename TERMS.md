@@ -45,7 +45,7 @@ As far as the law allows, we aren't responsible for losses that come from using 
 
 ## Updates and ending
 
-WaveDesk may change, and these terms may change with it. The date at the top shows the latest version. If you keep using WaveDesk after a change, the new terms apply. You can stop at any time by uninstalling it. If you break these terms, your permission to use WaveDesk ends.
+WaveDesk tells you when there is a new version, and installs it only when you press the button. WaveDesk may change, and these terms may change with it. The date at the top shows the latest version. If you keep using WaveDesk after a change, the new terms apply. You can stop at any time by uninstalling it. If you break these terms, your permission to use WaveDesk ends.
 
 ## Questions
 

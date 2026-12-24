@@ -700,7 +700,7 @@ static class Program {
         Music.Init(dir); wall = new Wall(Screen.PrimaryScreen.Bounds, dir); panel = new Panel2();
         IntPtr under = wall.Front; dock = new Dock(dir, desktop, under); dock.Refresh();
         wall.OpenBoard(dir, under, (int)(dock.Plate.Height > 0 ? dock.Plate.Top : Screen.PrimaryScreen.WorkingArea.Bottom - 86));
-        search = new Search(desktop); game = new GameMode(); settings = new SettingsWindow(); todo = new TodoWindow(); editor = new WidgetEditor(); gallery = new Gallery(); layouts = new LayoutsWindow(); guide = new Guide(); system = new SystemWindow(); back = new BackWindow(dir); toast = new Toast(); main = new Control(); main.CreateControl(); IntPtr mh = main.Handle; Bots.Warm(desktop); key = new Hotkey(delegate { search.Start(null, null); }); HotkeyName = key.Register(); DeskMenu.Start(key.Handle); Taskbar.Keep(); Media.Start();
+        search = new Search(desktop); game = new GameMode(); settings = new SettingsWindow(); todo = new TodoWindow(); editor = new WidgetEditor(); gallery = new Gallery(); layouts = new LayoutsWindow(); guide = new Guide(); system = new SystemWindow(); back = new BackWindow(dir); toast = new Toast(); update = new UpdateWindow(); main = new Control(); main.CreateControl(); IntPtr mh = main.Handle; Bots.Warm(desktop); key = new Hotkey(delegate { search.Start(null, null); }); HotkeyName = key.Register(); DeskMenu.Start(key.Handle); Taskbar.Keep(); Media.Start();
         string off = Path.Combine(dir, "dock.off"); UseDock(!File.Exists(off) && Cfg.On("welcomed", false));      // desktop icons stay until the first start has asked
 
         tray = new NotifyIcon(); tray.Text = "WaveDesk"; tray.Icon = TrayIcon();
@@ -710,7 +710,7 @@ static class Program {
         ToolStripMenuItem dk = new ToolStripMenuItem("Glass dock (hides desktop icons)"); dk.CheckOnClick = true; dk.Checked = dock.Visible; dockItem = dk;
         dk.CheckedChanged += delegate { UseDock(dk.Checked); try { if (dk.Checked) File.Delete(off); else File.WriteAllText(off, ""); } catch (Exception e) { Log(e); } };
         menu.Items.Add(dk); menu.Items.Add("Line up desktop icons", null, delegate { try { Icons.Row(dir, desktop); } catch (Exception e) { Log(e); } });
-        Menus.Add(menu, "How WaveDesk works", OpenGuide); menu.Items.Add("Quit WaveDesk", null, delegate { Quit(); });
+        Menus.Add(menu, "How WaveDesk works", OpenGuide); Menus.Add(menu, "Check for updates", delegate { OpenUpdate(true); }); menu.Items.Add("Quit WaveDesk", null, delegate { Quit(); });
         foreach (ToolStripItem i in menu.Items) i.ForeColor = Color.White; tray.ContextMenuStrip = menu; tray.Visible = true; tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
 
         SystemEvents.SessionSwitch += delegate(object s, SessionSwitchEventArgs e) {
@@ -738,6 +738,7 @@ static class Program {
             }
             if (!locked && !GameOn) lock (Sorter.News) if (Sorter.News.Count > 0) { string t = Sorter.News.Dequeue(); bool bad = t.StartsWith("!"); tray.ShowBalloonTip(5000, bad ? "Bot stopped" : "New app sorted", t.TrimStart('!'), bad ? ToolTipIcon.Warning : ToolTipIcon.None); preload = true; }
             if (!Cfg.On("welcomed", false) && !full && !locked && !back.Open && ++waited > 4) back.Start(true);
+            if (Cfg.On("welcomed", false)) Update.Tick(!covered && !locked && !GameOn && !full && !panel.Busy);
             bool hid = covered; covered = Covered(); if (covered && !awake && panel.Held) panel.Close(); if (hid && !covered) beat = 2;   // desktop is back: refresh the dots soon
             // Every comment here sits above its line: one at the end of a line once swallowed the code after it.
             // Windows' timer moves in steps of about 16 ms, so 28 lands on two steps every time: a steady 30 or so pictures a second. On battery, or when nobody has touched the PC for 3 minutes, half of that.
@@ -748,7 +749,7 @@ static class Program {
             if (locked || covered) want = 1000;
             if (frame.Interval != want) frame.Interval = want;
         };
-        WatchFull(); frame.Start(); hover.Start(); check.Start();
+        Update.Start(dir); WatchFull(); frame.Start(); hover.Start(); check.Start();
         Application.Run();
     }
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
@@ -764,6 +765,7 @@ static class Program {
         Menus.Add(m, Music.On ? "Turn music off" : "Turn music on", delegate { Music.On = !Music.On; }); Menus.Add(m, "Add a widget", OpenGallery); ToolStripMenuItem l = Menus.Sub(m, "Layouts"); foreach (string n0 in wall.Layouts()) { string n = n0; Menus.AddTo(l, (wall.Showing(n) ? "\u2022 " : "") + n, delegate { wall.UseLayout(n); }); } if (wall.UndoCount > 0) Menus.AddTo(l, "Undo last change", wall.Undo); Menus.AddTo(l, "Save or manage\u2026", OpenLayouts); Menus.Add(m, "To-do list", OpenTodo);
         m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "Open desktop folder", delegate { Shell(desktop); }); Menus.Add(m, "Display settings", delegate { Shell("ms-settings:display"); }); m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "WaveDesk settings", OpenSettings); Menus.Add(m, "Windows menu", delegate { DeskMenu.Windows(p); }); Menus.Pop(m);
     }
+    static UpdateWindow update; public static void OpenUpdate(bool ask) { update.Start(ask); } public static void OpenPage(string u) { Shell(u); }
     public static void OnMain(Action a) { main.BeginInvoke(a); } public static void OpenBack() { back.Start(false); } public static void TakeVideo(string f) { back.Take(f); }
     static ToolStripMenuItem dockItem;
     public static bool DockOn { get { return dock != null && dock.Visible; } set { UseDock(value); string off = Path.Combine(dir, "dock.off"); try { if (value) File.Delete(off); else File.WriteAllText(off, ""); } catch (Exception e) { Log(e); } if (dockItem != null && dockItem.Checked != value) dockItem.Checked = value; } }
@@ -787,7 +789,7 @@ static class Program {
     }
     public static void DockMenu() { dock.TestMenu(); }
     public static void Shot() {   // WaveDesk's own picture of itself: wallpaper, dock, tiles and any open WaveDesk window
-        Running.Scan(); dock.Dots(); Plate(); if (!awake) wall.Touch(); wall.Draw(true); using (Bitmap b = wall.Picture()) { using (Graphics g = Graphics.FromImage(b)) { panel.PaintOn(g); search.PaintOn(g); game.PaintOn(g); settings.PaintOn(g); todo.PaintOn(g); editor.PaintOn(g); gallery.PaintOn(g); layouts.PaintOn(g); guide.PaintOn(g); system.PaintOn(g); back.PaintOn(g); toast.PaintOn(g); } b.Save(Path.Combine(dir, "shot.png")); }
+        Running.Scan(); dock.Dots(); Plate(); if (!awake) wall.Touch(); wall.Draw(true); using (Bitmap b = wall.Picture()) { using (Graphics g = Graphics.FromImage(b)) { panel.PaintOn(g); search.PaintOn(g); game.PaintOn(g); settings.PaintOn(g); todo.PaintOn(g); editor.PaintOn(g); gallery.PaintOn(g); layouts.PaintOn(g); guide.PaintOn(g); system.PaintOn(g); back.PaintOn(g); update.PaintOn(g); toast.PaintOn(g); } b.Save(Path.Combine(dir, "shot.png")); }
     }
     public static void Pick(string title, Action<Search.Entry> then) { search.Start(title, then); }
     public static void GameChanged() { dock.Dots(); Plate(); wall.Touch(); wall.Draw(false); }

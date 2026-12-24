@@ -1,5 +1,6 @@
 // The installer. With the program packed inside it, it installs for the current user (no administrator needed).
 // Without it, the same code is uninstall.exe, which sits next to the installed program.
+// From WaveDesk's own update window: WaveDesk-Setup.exe /update /dir=folder [/portable]. It keeps "Start with Windows" as it was, and /portable replaces only the files.
 // Quiet use: WaveDesk-Setup.exe /silent [/dir=folder] [/nostart]      uninstall.exe /silent [/purge]
 using System;
 using System.Collections.Generic;
@@ -13,18 +14,22 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
-[assembly: AssemblyTitle("WaveDesk Setup")] [assembly: AssemblyProduct("WaveDesk")] [assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyTitle("WaveDesk Setup")] [assembly: AssemblyProduct("WaveDesk")] [assembly: AssemblyVersion("1.1.0.0")]
 
 static class Setup {
-    const string RUN = "Software\\Microsoft\\Windows\\CurrentVersion\\Run", GONE = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"; public const string Version = "1.0.1";
-    static string app = "WaveDesk"; public static string Dir; static bool silent, purge, start = true; [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    const string RUN = "Software\\Microsoft\\Windows\\CurrentVersion\\Run", GONE = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"; public const string Version = "1.1.0";
+    static string app = "WaveDesk"; public static string Dir; static bool silent, purge, update, portable, start = true; [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     static Stream Pack { get { return Assembly.GetExecutingAssembly().GetManifestResourceStream("pack.zip"); } }
     static string Menu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), app + ".lnk"); } }
 
     [STAThread] static int Main(string[] args) {
         bool remove; using (Stream s = Pack) remove = s == null; Dir = remove ? AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\') : null;
-        foreach (string a in args) { string l = a.ToLowerInvariant(); if (l == "/silent") silent = true; else if (l == "/purge") purge = true; else if (l == "/nostart") start = false; else if (l.StartsWith("/dir=") && !remove) Dir = Path.GetFullPath(a.Substring(5).Trim('"')); else if (l.StartsWith("/name=")) app = a.Substring(6).Trim('"'); }     // another name keeps a test copy apart from the real one
+        foreach (string a in args) { string l = a.ToLowerInvariant(); if (l == "/silent") silent = true; else if (l == "/purge") purge = true; else if (l == "/update") update = silent = true; else if (l == "/portable") portable = true; else if (l == "/nostart") start = false; else if (l.StartsWith("/dir=") && !remove) Dir = Path.GetFullPath(a.Substring(5).Trim('"')); else if (l.StartsWith("/name=")) app = a.Substring(6).Trim('"'); }     // another name keeps a test copy apart from the real one
         if (Dir == null) { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(GONE + app)) Dir = k == null ? null : k.GetValue("InstallLocation") as string; if (string.IsNullOrEmpty(Dir)) Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs\\" + app); }
+        if (update && !remove) {
+            try { bool boot; using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RUN)) boot = k != null && k.GetValue(app) != null; Install(boot, null); return 0; }
+            catch (Exception e) { string exe = Path.Combine(Dir, "WaveDesk.exe"); try { File.AppendAllText(Path.Combine(Dir, "log.txt"), DateTime.Now + " update: " + e + "\r\n"); } catch { } if (start && File.Exists(exe)) Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Dir, UseShellExecute = true }); return 1; }      // whatever happens, WaveDesk opens again
+        }
         if (silent) { try { if (remove) Remove(purge); else Install(true, null); return 0; } catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; } }
         SetProcessDPIAware(); Application.EnableVisualStyles(); Application.Run(new Window(remove)); return 0;
     }
@@ -34,9 +39,10 @@ static class Setup {
     public static void Install(bool boot, Action<int> step) {
         Quit(); Directory.CreateDirectory(Dir); string root = Path.GetFullPath(Dir) + "\\"; List<string> files = new List<string>(); long size = 0;
         using (Stream s = Pack) using (ZipArchive z = new ZipArchive(s)) { int n = 0; foreach (ZipArchiveEntry e in z.Entries) {
-            string to = Path.GetFullPath(Path.Combine(Dir, e.FullName.Replace('/', '\\'))); if (e.Name == "" || !to.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue; Directory.CreateDirectory(Path.GetDirectoryName(to));
+            string to = Path.GetFullPath(Path.Combine(Dir, e.FullName.Replace('/', '\\'))); if (portable && e.FullName == "uninstall.exe") continue; if (e.Name == "" || !to.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue; Directory.CreateDirectory(Path.GetDirectoryName(to));
             for (int t = 0; ; t++) try { using (Stream i = e.Open()) using (FileStream o = File.Create(to)) i.CopyTo(o); break; } catch (IOException) { if (t == 10) throw; if (to.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) Aside(to); else Thread.Sleep(300); }     // the old copy may need a moment to close
             files.Add(to.Substring(root.Length)); size += e.Length; if (step != null) step(++n * 100 / z.Entries.Count); } }
+        if (portable) { if (start) Process.Start(new ProcessStartInfo(Path.Combine(Dir, "WaveDesk.exe")) { WorkingDirectory = Dir, UseShellExecute = true }); return; }
         File.WriteAllLines(Path.Combine(Dir, "files.txt"), files.ToArray()); string exe = Path.Combine(Dir, "WaveDesk.exe"), un = Path.Combine(Dir, "uninstall.exe"), extra = app == "WaveDesk" ? "" : " /name=\"" + app + "\"";
         object sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")), link = sh.GetType().InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { Menu }); Put(link, "TargetPath", exe); Put(link, "WorkingDirectory", Dir); Put(link, "Description", "Moving backgrounds, widgets and a glass dock"); link.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
         using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RUN)) if (boot) k.SetValue(app, "\"" + exe + "\""); else k.DeleteValue(app, false);
