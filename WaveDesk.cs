@@ -802,8 +802,10 @@ static class Program {
     static void Plate() { wall.SetDock(dock); }
 
     static bool Covered() {   // is something maximised or full screen on top of the desktop?
-        if (ScreenOff) return true; if (awake) return false; Rectangle wa = Screen.PrimaryScreen.WorkingArea; bool hit = false; int left = GX * GY; Array.Clear(seen, 0, seen.Length);
+        if (ScreenOff) return true; if (awake) return false; Rectangle wa = Screen.PrimaryScreen.WorkingArea; bool hit = false; int left = GX * GY; Array.Clear(seen, 0, seen.Length); IntPtr desk = N.GetAncestor(wall.Front, 2);
         N.EnumWindows(delegate(IntPtr h, IntPtr l) {
+            // Windows go from front to back, so anything after the desktop is behind it. After Windows + D that is where a full-screen game sits.
+            if (h == desk) return false;
             if (!N.IsWindowVisible(h) || N.IsIconic(h)) return true;
             N.RC r; N.GetWindowRect(h, out r);
             bool full = r.L <= wa.Left && r.T <= wa.Top && r.R >= wa.Right && r.B >= wa.Bottom; int ex = N.GetWindowLong(h, -20);
