@@ -1,0 +1,22 @@
+name: Mac
+on:
+  push:
+    branches: [mac]
+permissions:
+  contents: read
+concurrency: { group: mac, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash mac/build.sh
+      - run: mkdir -p shots && mac/build/WaveDesk.app/Contents/MacOS/WaveDesk --pictures shots
+      - run: bash mac/test.sh shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
+      - run: ditto -c -k --keepParent mac/build/WaveDesk.app WaveDesk-Mac.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: WaveDesk-Mac.zip }
