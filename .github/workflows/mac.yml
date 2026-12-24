@@ -4,25 +4,32 @@ on:
     branches: [mac]
 permissions:
   contents: read
-concurrency: { group: "mac-${{ github.sha }}", cancel-in-progress: false }
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      # The Intel runners have no working graphics card, so Intel Macs only get the build check in mac/build.sh.
-      matrix: { os: [macos-15, macos-26] }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    runs-on: macos-15-intel      # these are free sooner. They have no working graphics card, so they only build.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: bash mac/build.sh
-      - run: mkdir -p shots && mac/build/WaveDesk.app/Contents/MacOS/WaveDesk --pictures shots
+      - run: bash mac/build.sh && swiftc -O -target arm64-apple-macos14.0 mac/tests/hand.swift -o mac/build/hand
+      - run: tar -czf build.tgz mac/build && ditto -c -k --keepParent mac/build/WaveDesk.app WaveDesk-Mac.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: build, path: build.tgz }
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: WaveDesk-Mac.zip }
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: build }
+      - run: tar -xzf build.tgz && mkdir -p shots && lipo -archs mac/build/WaveDesk.app/Contents/MacOS/WaveDesk && mac/build/WaveDesk.app/Contents/MacOS/WaveDesk --pictures shots
       - run: bash mac/test.sh shots
         timeout-minutes: 6
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.os }}", path: shots }
-      - run: ditto -c -k --keepParent mac/build/WaveDesk.app WaveDesk-Mac.zip
-      - uses: actions/upload-artifact@v4
-        if: matrix.os == 'macos-15'
-        with: { name: app, path: WaveDesk-Mac.zip }

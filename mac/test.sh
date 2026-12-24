@@ -1,11 +1,11 @@
 #!/bin/bash
 # Runs the real app on this Mac with sample data, uses it like a person would, photographs it and measures it. bash mac/test.sh <folder>
 to=${1:-shots}; mkdir -p "$to"; bin=mac/build/WaveDesk.app/Contents/MacOS/WaveDesk; do=$(mktemp); log="$to/app.log"; bad=0
-swiftc -O mac/tests/hand.swift -o mac/build/hand & hand=$!
+if [ ! -x mac/build/hand ]; then swiftc -O mac/tests/hand.swift -o mac/build/hand; fi
 # the runner's own windows would cover the desktop
 osascript -e 'tell application "System Events" to set visible of every process whose visible is true and name is not "Finder" to false' 2>/dev/null
 sleep 1; screencapture -x "$to/0-before.png"; echo "measure wallpaper $(osascript -e 'tell application "Finder" to get POSIX path of (get desktop picture as alias)' 2>&1)"
-$bin --demo --do "$do" > "$log" 2>&1 & id=$!; wait $hand; sleep 5
+$bin --demo --do "$do" > "$log" 2>&1 & id=$!; sleep 5
 say() { echo "$@" >> "$do"; }
 state() { say state "$1"; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 0.2; l=$(grep "^state $1 " "$log"); [ -n "$l" ] && { echo "$l"; return; }; done; echo "state $1 none"; }
 num() { sed -E "s/.* $1 (-?[0-9]+).*/\1/"; }
