@@ -15,6 +15,7 @@ kill -0 $id 2>/dev/null || { echo "WaveDesk stopped"; cat "$log"; exit 1; }
 high=$(osascript -e 'tell application "Finder" to get bounds of window of desktop' | awk -F, '{print $4+0}'); echo "measure screen height $high"
 s=$(state start); echo "$s"; screencapture -x "$to/1-lofi.png"
 a=$(num frames <<< "$s"); sleep 4; s=$(state later); b=$(num frames <<< "$s"); echo "measure pictures a second: $(( (b - a) / 4 ))"; echo "measure $(grep -oE "saving [a-z]+" <<< "$s") battery"; check "the background moves" $(( b - a > 60 ))
+for r in "30 30 30" "30 60 30" "30 60 60" "20 60 30"; do for b in lofi plain; do say background $b; sleep 1.2; say rate $r; sleep 3; say speed "${r// /-}-$b"; sleep 0.3; done; done; say background lofi; say rate 30 30 30; grep "^speed" "$log" | sed "s/^/measure /"
 # processor time, from two readings of the total
 c1=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); sleep 8; c2=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); echo "measure processor while moving: $(( (c2 - c1) / 8 ))% of one core"
 echo "measure memory: $(footprint -p $id 2>/dev/null | grep -m1 -i 'Footprint:' | tr -s ' ')"
@@ -39,4 +40,4 @@ kill $cover; sleep 2; c=$(state uncover | num frames); check "it moves again aft
 kill -0 $id 2>/dev/null; check "it is still running" $(( $? == 0 )); kill $id; wait $id 2>/dev/null
 # the real thing, with no sample data: first start, then a second start
 f="$HOME/Library/Application Support/WaveDesk/settings.json"; $bin > "$to/real.log" 2>&1 & id=$!; sleep 4; screencapture -x "$to/r-first.png"; check "it saves its settings" $(grep -c '"welcomed" : true' "$f"); m1=$(md5 -q "$f"); kill $id; wait $id 2>/dev/null; $bin >> "$to/real.log" 2>&1 & id=$!; sleep 3; screencapture -x "$to/r-second.png"; check "a second start keeps them" $([ "$(md5 -q "$f")" = "$m1" ] && echo 1 || echo 0); kill $id; wait $id 2>/dev/null; cat "$to/real.log" | head
-grep -v "^state\|^live" "$log" | head -20; exit $bad
+grep -v "^state\|^live\|^speed" "$log" | head -20; exit $bad

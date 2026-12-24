@@ -32,9 +32,9 @@ final class App: NSObject, NSApplicationDelegate {
     }
     // Screens that call more often than asked are skipped, small delays are not.
     @objc func step(_ l: CADisplayLink) {
-        let now = CACurrentMediaTime(), gap = low ? 0.05 : 1.0 / 30; if now < due - gap * 0.4 { return }; due = max(due + gap, now + gap * 0.5)
+        Checks.calls += 1; let now = CACurrentMediaTime(), gap = low ? 0.05 : 1.0 / 30; if now < due - gap * 0.4 { return }; due = max(due + gap, now + gap * 0.5)
         let s = Store.shared.s; if s.background == "video" { Engine.shared.film(running: true) }
-        for w in walls { w.glass = Board.shared.glass(w.screen); w.draw(s, moving: true) }
+        for w in walls { w.glass = Board.shared.glass(w.screen); w.draw(s, moving: true) }; Checks.drawing += CACurrentMediaTime() - now
     }
     private var bar: Bar?, second: Timer?
     func started() {

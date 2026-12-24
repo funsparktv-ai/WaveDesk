@@ -2,6 +2,7 @@
 import AppKit
 
 enum Checks {
+    static var calls = 0, drawing = 0.0, waiting = 0.0, gpu = 0.0; private static var from = (0.0, 0)      // where the time goes
     static var online = false      // real weather and channel numbers instead of the samples
     private static var path = "", done = 0, timer: Timer?
     static func start() { guard Store.demo, let i = CommandLine.arguments.firstIndex(of: "--do"), i + 1 < CommandLine.arguments.count else { return }; path = CommandLine.arguments[i + 1]; let t = Timer(timeInterval: 0.1, repeats: true) { _ in read() }; RunLoop.main.add(t, forMode: .common); timer = t }
@@ -18,6 +19,8 @@ enum Checks {
         case "remove": if let i = s.s.items.first(where: { $0.type == p[1] }) { Board.shared.remove(i.id) }
         case "size": if let i = s.s.items.first(where: { $0.type == p[1] }) { Board.shared.change(i.id) { $0.size = p[2] } }
         case "opt": if let i = s.s.items.first(where: { $0.type == p[1] }) { Board.shared.change(i.id) { $0.opts[p[2]] = p[3...].joined(separator: " ") } }
+        case "rate": let r = p[1...].compactMap { Float($0) }; App.me.link?.preferredFrameRateRange = CAFrameRateRange(minimum: r[0], maximum: r[1], preferred: r[2]); calls = 0; drawing = 0; waiting = 0; gpu = 0; from = (CACurrentMediaTime(), App.me.walls[0].frames)
+        case "speed": let t = CACurrentMediaTime() - from.0, n = App.me.walls[0].frames - from.1, k = 1000 / Double(max(1, n)); out(String(format: "speed %@ calls %.1f a second, pictures %.1f a second, each: work %.1f ms, of which waiting for a free picture %.1f ms, graphics card %.1f ms; screen %d Hz", p[1], Double(calls) / t, Double(n) / t, drawing * k, waiting * k, gpu * k, App.me.walls[0].screen.maximumFramesPerSecond))
         case "online": online = true; Live.shared.weather = nil; Live.shared.setCity(p[1]); Live.shared.setChannel(p[2])
         case "live": out("live city \(s.s.cityName) temp \(Live.shared.weather.map { "\($0.temp) hours \($0.hours.count) days \($0.days.count)" } ?? "none") channel \(Live.shared.channel.map { "\($0.name) subs \($0.subs) videos \($0.videos.count)" } ?? "none") notes \(Live.shared.weatherNote) / \(Live.shared.channelNote)")
         case "picture": s.s.picture = p[1]; s.s.background = "picture"

@@ -104,7 +104,8 @@ final class Wall: NSObject {
         guard let b = e.queue.makeCommandBuffer() else { return }; let id = s.background + s.picture + s.video
         if scene != id { if !scene.isEmpty, let p = lastU { let o = e.texture(Int(layer.drawableSize.width), Int(layer.drawableSize.height)); e.encode(b, scene: p.0, to: o, u: p.1, before: nil); old = o; from = now }; scene = id }
         var blend: Float = 0; if old != nil { let k = min(1, (now - from) / 0.9); if k >= 1 { old = nil } else { blend = Float(1 - k * k * (3 - 2 * k)) } }
-        e.prepare(s); guard let d = layer.nextDrawable() else { b.commit(); return }
+        let asked = CACurrentMediaTime(); e.prepare(s); guard let d = layer.nextDrawable() else { b.commit(); return }
+        Checks.waiting += CACurrentMediaTime() - asked; if Store.demo { b.addCompletedHandler { c in let t = c.gpuEndTime - c.gpuStartTime; DispatchQueue.main.async { Checks.gpu += t } } }
         let u = e.numbers(scene: want, size: size, scale: scale, t: t, clock: clock, hour: hour, glass: glass, blend: blend, mouse: mouse, star: Float(star), shoot: shoot)
         e.encode(b, scene: want, to: d.texture, u: u, before: old); var keep = u; keep[2].y = 0; lastU = (want, keep); b.present(d); b.commit(); frames += 1
     }
