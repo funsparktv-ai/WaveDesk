@@ -1,5 +1,6 @@
 // A pretend hand for the tests: hand click x y | drag x y x2 y2 | right x y | cover (a big window, until stopped). Points from the top left.
 import AppKit
+import AVFoundation
 let a = CommandLine.arguments, n = a.dropFirst(2).compactMap { Double($0) }
 func send(_ t: CGEventType, _ x: Double, _ y: Double, _ b: CGMouseButton = .left) { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: b)?.post(tap: .cghidEventTap); usleep(25000) }
 switch a[1] {
@@ -9,5 +10,11 @@ case "drag": send(.mouseMoved, n[0], n[1]); send(.leftMouseDown, n[0], n[1]); fo
 case "type": for c in a[2].utf16 { var u = c; for d in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: d); e?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &u); e?.post(tap: .cghidEventTap); usleep(12000) } }
 case "return": for d in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 36, keyDown: d)?.post(tap: .cghidEventTap); usleep(12000) }
 case "cover": let p = NSApplication.shared; p.setActivationPolicy(.regular); let w = NSWindow(contentRect: NSScreen.main!.visibleFrame, styleMask: [.borderless], backing: .buffered, defer: false); w.backgroundColor = .darkGray; w.orderFrontRegardless(); p.run()
+case "movie":      // two seconds of a red picture turning blue
+    let u = URL(fileURLWithPath: a[2]); try? FileManager.default.removeItem(at: u); let w = try! AVAssetWriter(outputURL: u, fileType: .mp4), i = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 640, AVVideoHeightKey: 360]), d = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: i, sourcePixelBufferAttributes: nil); w.add(i); w.startWriting(); w.startSession(atSourceTime: .zero)
+    for n in 0..<60 { var b: CVPixelBuffer?; CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_32BGRA, nil, &b); CVPixelBufferLockBaseAddress(b!, []); let p = CVPixelBufferGetBaseAddress(b!)!.assumingMemoryBound(to: UInt8.self), r = CVPixelBufferGetBytesPerRow(b!); for y in 0..<360 { for x in 0..<640 { let q = p + y * r + x * 4; q[0] = UInt8(n * 4); q[1] = 20; q[2] = UInt8(240 - n * 4); q[3] = 255 } }; CVPixelBufferUnlockBaseAddress(b!, []); while !i.isReadyForMoreMediaData { usleep(5000) }; d.append(b!, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: 30)) }
+    i.markAsFinished(); let g = DispatchSemaphore(value: 0); w.finishWriting { g.signal() }; g.wait(); print("movie \(w.status == .completed)")
+case "colour":     // the average colour of a small square in a picture: hand colour file x y
+    let i = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: a[2])))!, c = i.colorAt(x: Int(a[3])!, y: Int(a[4])!)!.usingColorSpace(.sRGB)!; print(Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
 default: break
 }

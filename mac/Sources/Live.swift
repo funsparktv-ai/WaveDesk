@@ -23,7 +23,7 @@ final class Live: ObservableObject {
     private var ticks: [UInt32] = [], weatherDue = Date.distantPast, channelDue = Date.distantPast, weatherBusy = false, channelBusy = false, slow = 0
 
     func tick(_ s: Saved) {      // once a second, only while the desktop can be seen
-        now = Date(); if Store.demo { demo(); return }
+        now = Date(); if Store.demo && !Checks.online { demo(); return }
         let types = Set(s.items.map { $0.type })
         if types.contains("system") { sample(); slow += 1; if slow % 30 == 1 { rest() } }
         if types.contains("weather") && s.lat != 0 && now > weatherDue && !weatherBusy { getWeather(s) }

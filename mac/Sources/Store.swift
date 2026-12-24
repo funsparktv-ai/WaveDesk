@@ -59,7 +59,7 @@ final class Store: ObservableObject {
         if due { return }; due = true
         DispatchQueue.main.async { self.due = false; self.changed.forEach { $0() }; self.save() }
     }
-    func save() { if Store.demo { return }; if let d = try? JSONEncoder().encode(s) { try? d.write(to: Store.file, options: .atomic) } }
+    func save() { if Store.demo { return }; let e = JSONEncoder(); e.outputFormatting = [.sortedKeys, .prettyPrinted]; if let d = try? e.encode(s) { try? d.write(to: Store.file, options: .atomic) } }
     static var today: String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date()) }
     func newDay() { let t = Store.today; if s.tasks.contains(where: { !$0.done.isEmpty && $0.done != t }) { s.tasks.removeAll { !$0.done.isEmpty && $0.done != t } } }
 

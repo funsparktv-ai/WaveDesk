@@ -4,6 +4,7 @@ to=${1:-shots}; mkdir -p "$to"; bin=mac/build/WaveDesk.app/Contents/MacOS/WaveDe
 swiftc -O mac/tests/hand.swift -o mac/build/hand & hand=$!
 # the runner's own windows would cover the desktop
 osascript -e 'tell application "System Events" to set visible of every process whose visible is true and name is not "Finder" to false' 2>/dev/null
+sleep 1; screencapture -x "$to/0-before.png"; echo "measure wallpaper $(osascript -e 'tell application "Finder" to get POSIX path of (get desktop picture as alias)' 2>&1)"
 $bin --demo --do "$do" > "$log" 2>&1 & id=$!; wait $hand; sleep 5
 say() { echo "$@" >> "$do"; }
 state() { say state "$1"; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 0.2; l=$(grep "^state $1 " "$log"); [ -n "$l" ] && { echo "$l"; return; }; done; echo "state $1 none"; }
@@ -27,8 +28,14 @@ i=4; for b in waves anime gaming chill plain wallpaper; do say background $b; sl
 say background lofi; say remove system; say size weather L; say tint 0 dark; say tint 1 white; say tint 3 orange; say remove music; say add quote; say opt quote text "Do one thing well"; say add photo; say add youtube; sleep 1.6; screencapture -x "$to/$i-tints.png"
 for p in Backgrounds Widgets Layouts Settings; do say open $p; sleep 1.5; screencapture -x "$to/w-$p.png"; done
 for p in weather countdown clock; do say edit $p; sleep 1.2; screencapture -x "$to/e-$p.png"; done; say close
+say save Mine; say remove clock; sleep 0.5; t=$(state gone); say use Mine; sleep 0.5; u=$(state back); check "a layout brings a widget back" $([[ "$t" != *"clock "* && "$u" == *"clock "* ]] && echo 1 || echo 0)
+say online London @YouTube; mac/build/hand movie "$PWD/mac/build/t.mp4"; say video "$PWD/mac/build/t.mp4"; sleep 2.5; screencapture -x "$to/v1.png"; sleep 0.7; screencapture -x "$to/v2.png"; v1=$(mac/build/hand colour "$to/v1.png" 900 $((high - 120))); v2=$(mac/build/hand colour "$to/v2.png" 900 $((high - 120))); echo "measure video colours $v1 then $v2"; check "a video plays" $([[ "$v1" != "$v2" ]] && echo 1 || echo 0)
+say picture "$PWD/$to/scene-anime.png"; sleep 1.5; screencapture -x "$to/v3-picture.png"; say live; sleep 1; l=$(grep "^live" "$log" | tail -1); echo "measure $l"; check "live weather arrives" $([[ "$l" == *"city London temp "[0-9-]*"days 6"* ]] && echo 1 || echo 0); check "a YouTube channel arrives" $([[ "$l" =~ subs\ [0-9] ]] && echo 1 || echo 0); say background lofi
 say music on; sleep 2; s=$(state song); echo "$s" | cut -c1-90; check "the song plays" $([[ "$s" == *"playing true"* ]] && echo 1 || echo 0); say music off
 mac/build/hand cover & cover=$!; sleep 3; a=$(state cover1 | num frames); sleep 3; s=$(state cover2); b=$(num frames <<< "$s"); check "it rests while a window covers the desktop" $([[ "$b" = "$a" && "$s" == *"resting true"* ]] && echo 1 || echo 0)
 c1=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); sleep 6; c2=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); awk "BEGIN{printf \"measure processor while resting: %.1f%% of one core\n\", ($c2-$c1)/6}"
 kill $cover; sleep 2; c=$(state uncover | num frames); check "it moves again afterwards" $(( c > b ))
-kill -0 $id 2>/dev/null; check "it is still running" $(( $? == 0 )); kill $id; wait $id 2>/dev/null; grep -v "^state" "$log" | head -20; exit $bad
+kill -0 $id 2>/dev/null; check "it is still running" $(( $? == 0 )); kill $id; wait $id 2>/dev/null
+# the real thing, with no sample data: first start, then a second start
+f="$HOME/Library/Application Support/WaveDesk/settings.json"; $bin > "$to/real.log" 2>&1 & id=$!; sleep 4; screencapture -x "$to/r-first.png"; check "it saves its settings" $(grep -c '"welcomed" : true' "$f"); m1=$(md5 -q "$f"); kill $id; wait $id 2>/dev/null; $bin >> "$to/real.log" 2>&1 & id=$!; sleep 3; screencapture -x "$to/r-second.png"; check "a second start keeps them" $([ "$(md5 -q "$f")" = "$m1" ] && echo 1 || echo 0); kill $id; wait $id 2>/dev/null; cat "$to/real.log" | head
+grep -v "^state\|^live" "$log" | head -20; exit $bad

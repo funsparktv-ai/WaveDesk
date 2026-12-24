@@ -2,6 +2,7 @@
 import AppKit
 
 enum Checks {
+    static var online = false      // real weather and channel numbers instead of the samples
     private static var path = "", done = 0, timer: Timer?
     static func start() { guard Store.demo, let i = CommandLine.arguments.firstIndex(of: "--do"), i + 1 < CommandLine.arguments.count else { return }; path = CommandLine.arguments[i + 1]; let t = Timer(timeInterval: 0.1, repeats: true) { _ in read() }; RunLoop.main.add(t, forMode: .common); timer = t }
     private static func read() { let l = ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init); while done < l.count { let p = l[done].split(separator: " ").map(String.init); done += 1; run(p) } }
@@ -17,6 +18,12 @@ enum Checks {
         case "remove": if let i = s.s.items.first(where: { $0.type == p[1] }) { Board.shared.remove(i.id) }
         case "size": if let i = s.s.items.first(where: { $0.type == p[1] }) { Board.shared.change(i.id) { $0.size = p[2] } }
         case "opt": if let i = s.s.items.first(where: { $0.type == p[1] }) { Board.shared.change(i.id) { $0.opts[p[2]] = p[3...].joined(separator: " ") } }
+        case "online": online = true; Live.shared.weather = nil; Live.shared.setCity(p[1]); Live.shared.setChannel(p[2])
+        case "live": out("live city \(s.s.cityName) temp \(Live.shared.weather.map { "\($0.temp) hours \($0.hours.count) days \($0.days.count)" } ?? "none") channel \(Live.shared.channel.map { "\($0.name) subs \($0.subs) videos \($0.videos.count)" } ?? "none") notes \(Live.shared.weatherNote) / \(Live.shared.channelNote)")
+        case "picture": s.s.picture = p[1]; s.s.background = "picture"
+        case "video": s.s.video = p[1]; s.s.background = "video"
+        case "save": s.s.layouts.append(Layout(name: p[1], items: s.s.items))
+        case "use": if let l = s.s.layouts.first(where: { $0.name == p[1] }) { s.s.items = l.items }
         case "music": s.s.music = p[1] == "on"
         case "state": let w = App.me.walls[0]; out("state \(p.count > 1 ? p[1] : "") frames \(w.frames) resting \(App.me.resting) music \(String(format: "%.1f", Tune.shared.time)) playing \(Tune.shared.playing) tasks \(s.s.tasks.map { $0.text + ($0.done.isEmpty ? "" : "*") }) widgets \(Board.shared.frames.map { "\($0.0) \(Int($0.1.minX)),\(Int($0.1.minY)) \(Int($0.1.width))x\(Int($0.1.height))" }.sorted())")
         default: out("unknown \(p[0])")
