@@ -4,10 +4,13 @@ on:
     branches: [mac]
 permissions:
   contents: read
-concurrency: { group: mac, cancel-in-progress: true }
+concurrency: { group: "mac-${{ github.sha }}", cancel-in-progress: false }
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-14, macos-15, macos-15-intel, macos-26] }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +20,8 @@ jobs:
         timeout-minutes: 6
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: shots, path: shots }
+        with: { name: "shots-${{ matrix.os }}", path: shots }
       - run: ditto -c -k --keepParent mac/build/WaveDesk.app WaveDesk-Mac.zip
       - uses: actions/upload-artifact@v4
+        if: matrix.os == 'macos-15'
         with: { name: app, path: WaveDesk-Mac.zip }
