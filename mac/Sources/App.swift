@@ -30,8 +30,9 @@ final class App: NSObject, NSApplicationDelegate {
         let hide = asleep || walls.allSatisfy { !$0.window.occlusionState.contains(.visible) || Cover.hidden($0.screen) }
         if hide != resting { resting = hide; link?.isPaused = hide; Engine.shared.film(running: !hide) }
     }
+    // Screens that call more often than asked are skipped, small delays are not.
     @objc func step(_ l: CADisplayLink) {
-        let now = CACurrentMediaTime(), gap = low ? 0.05 : 1.0 / 30; if now < due - 0.004 { return }; due = max(due + gap, now + gap * 0.5)
+        let now = CACurrentMediaTime(), gap = low ? 0.05 : 1.0 / 30; if now < due - gap * 0.4 { return }; due = max(due + gap, now + gap * 0.5)
         let s = Store.shared.s; if s.background == "video" { Engine.shared.film(running: true) }
         for w in walls { w.glass = Board.shared.glass(w.screen); w.draw(s, moving: true) }
     }

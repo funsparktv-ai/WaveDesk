@@ -14,7 +14,7 @@ at() { grep -oE "$2 [0-9]+,[0-9]+ [0-9]+x[0-9]+" <<< "$1" | head -1 | sed -E 's/
 kill -0 $id 2>/dev/null || { echo "WaveDesk stopped"; cat "$log"; exit 1; }
 high=$(osascript -e 'tell application "Finder" to get bounds of window of desktop' | awk -F, '{print $4+0}'); echo "measure screen height $high"
 s=$(state start); echo "$s"; screencapture -x "$to/1-lofi.png"
-a=$(num frames <<< "$s"); sleep 4; s=$(state later); b=$(num frames <<< "$s"); echo "measure pictures a second: $(( (b - a) / 4 ))"; check "the background moves" $(( b - a > 60 ))
+a=$(num frames <<< "$s"); sleep 4; s=$(state later); b=$(num frames <<< "$s"); echo "measure pictures a second: $(( (b - a) / 4 ))"; echo "measure $(grep -oE "saving [a-z]+" <<< "$s") battery"; check "the background moves" $(( b - a > 60 ))
 # processor time, from two readings of the total
 c1=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); sleep 8; c2=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); echo "measure processor while moving: $(( (c2 - c1) / 8 ))% of one core"
 echo "measure memory: $(footprint -p $id 2>/dev/null | grep -m1 -i 'Footprint:' | tr -s ' ')"

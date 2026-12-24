@@ -25,7 +25,7 @@ enum Checks {
         case "save": s.s.layouts.append(Layout(name: p[1], items: s.s.items))
         case "use": if let l = s.s.layouts.first(where: { $0.name == p[1] }) { s.s.items = l.items }
         case "music": s.s.music = p[1] == "on"
-        case "state": let w = App.me.walls[0]; out("state \(p.count > 1 ? p[1] : "") frames \(w.frames) resting \(App.me.resting) music \(String(format: "%.1f", Tune.shared.time)) playing \(Tune.shared.playing) tasks \(s.s.tasks.map { $0.text + ($0.done.isEmpty ? "" : "*") }) widgets \(Board.shared.frames.map { "\($0.0) \(Int($0.1.minX)),\(Int($0.1.minY)) \(Int($0.1.width))x\(Int($0.1.height))" }.sorted())")
+        case "state": let w = App.me.walls[0]; out("state \(p.count > 1 ? p[1] : "") frames \(w.frames) resting \(App.me.resting) saving \(App.me.low) music \(String(format: "%.1f", Tune.shared.time)) playing \(Tune.shared.playing) tasks \(s.s.tasks.map { $0.text + ($0.done.isEmpty ? "" : "*") }) widgets \(Board.shared.frames.map { "\($0.0) \(Int($0.1.minX)),\(Int($0.1.minY)) \(Int($0.1.width))x\(Int($0.1.height))" }.sorted())")
         default: out("unknown \(p[0])")
         }
     }
