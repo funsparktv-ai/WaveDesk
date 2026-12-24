@@ -10,7 +10,7 @@ final class Engine {
     static let shared = Engine()
     let device: MTLDevice, queue: MTLCommandQueue, library: MTLLibrary; private var made: [String: MTLRenderPipelineState] = [:]
     let blank: MTLTexture; private(set) var photo: MTLTexture?; private var photoSize = CGSize(width: 1, height: 1), photoOf = ""
-    private var player: AVQueuePlayer?, looper: AVPlayerLooper?, output: AVPlayerItemVideoOutput?, cache: CVMetalTextureCache?, frameKeep: CVMetalTexture?
+    private var player: AVQueuePlayer?, looper: AVPlayerLooper?, output: AVPlayerItemVideoOutput?, showing: AVPlayerItem?, cache: CVMetalTextureCache?, frameKeep: CVMetalTexture?
 
     init() {
         guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue() else { fatalError("This Mac has no Metal graphics") }
@@ -27,9 +27,9 @@ final class Engine {
     static func shader(_ background: String) -> String { ["wallpaper", "picture", "video"].contains(background) ? "picture" : background }
     func prepare(_ s: Saved) {
         let want: String; switch s.background { case "picture": want = s.picture; case "wallpaper": want = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0)?.path } ?? ""; case "video": want = "video:" + s.video; default: want = "" }
-        if want == photoOf { return }; photoOf = want; player?.pause(); player = nil; looper = nil; output = nil; if want.isEmpty { photo = nil; return }
+        if want == photoOf { return }; photoOf = want; player?.pause(); player = nil; looper = nil; if let o = output { showing?.remove(o) }; output = nil; showing = nil; if want.isEmpty { photo = nil; return }
         if want.hasPrefix("video:") {
-            let item = AVPlayerItem(url: URL(fileURLWithPath: s.video)), out = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferMetalCompatibilityKey as String: true, kCVPixelBufferWidthKey as String: 1920, kCVPixelBufferHeightKey as String: 1080])
+            let item = AVPlayerItem(url: URL(fileURLWithPath: s.video)), out = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferMetalCompatibilityKey as String: true])
             let p = AVQueuePlayer(); p.isMuted = true; p.preventsDisplaySleepDuringVideoPlayback = false; looper = AVPlayerLooper(player: p, templateItem: item); output = out; player = p; p.play(); photoSize = CGSize(width: 1920, height: 1080); return
         }
         guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: want) as CFURL, nil), let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 2880, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary) else { photo = nil; return }
@@ -37,7 +37,7 @@ final class Engine {
     }
     func film(running: Bool) {      // the newest picture of the video, if there is one
         guard let p = player, let out = output else { return }; if running { if p.rate == 0 { p.play() } } else { if p.rate != 0 { p.pause() }; return }
-        if let item = p.currentItem, !item.outputs.contains(out) { item.add(out) }
+        if let item = p.currentItem, item !== showing { showing?.remove(out); item.add(out); showing = item }      // every round of the loop is a new item, and the output can only be on one
         let t = out.itemTime(forHostTime: CACurrentMediaTime()); guard out.hasNewPixelBuffer(forItemTime: t), let b = out.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil), let c = cache else { return }
         var m: CVMetalTexture?; CVMetalTextureCacheCreateTextureFromImage(nil, c, b, nil, .bgra8Unorm, CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(b), 0, &m); if let m { frameKeep = m; photo = CVMetalTextureGetTexture(m); photoSize = CGSize(width: CVPixelBufferGetWidth(b), height: CVPixelBufferGetHeight(b)) }
     }
