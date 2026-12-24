@@ -9,7 +9,8 @@ jobs:
   build:
     strategy:
       fail-fast: false
-      matrix: { os: [macos-15, macos-15-intel, macos-26] }
+      # The Intel runners have no working graphics card, so Intel Macs only get the build check in mac/build.sh.
+      matrix: { os: [macos-15, macos-26] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

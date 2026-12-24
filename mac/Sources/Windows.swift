@@ -14,7 +14,7 @@ enum Windows {
     static func edit(_ id: UUID) { editor?.close(); editor = make(Editor(id: id), CGSize(width: 380, height: 560), "Edit widget"); front(editor!) }
     static func closeEditor() { editor?.close() }
     private static func front(_ w: NSWindow) { NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil) }
-    static func say(_ t: String, _ more: String) { let a = NSAlert(); a.messageText = t; a.informativeText = more; NSApp.activate(ignoringOtherApps: true); a.runModal() }
+    static func say(_ t: String, _ more: String) { if Store.demo { print("message: \(t)"); fflush(stdout); return }; let a = NSAlert(); a.messageText = t; a.informativeText = more; NSApp.activate(ignoringOtherApps: true); a.runModal() }
     static func choose(_ t: [UTType]) -> String? { let p = NSOpenPanel(); p.allowedContentTypes = t; p.allowsMultipleSelection = false; NSApp.activate(ignoringOtherApps: true); return p.runModal() == .OK ? p.url?.path : nil }
     static func use(_ id: String) {
         let s = Store.shared

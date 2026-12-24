@@ -24,11 +24,11 @@ read x y w h <<< "$(at "$s" clock)"; mac/build/hand drag $(( x + 80 )) $(( high 
 read x y w h <<< "$(at "$s" todo)"; mac/build/hand click $(( x + w - 25 )) $(( high - y - h + 24 )); sleep 0.7; mac/build/hand type "Buy milk"; mac/build/hand return; sleep 1; t=$(state typed); check "typing adds a task" $([[ "$t" == *"Buy milk"* ]] && echo 1 || echo 0); screencapture -x "$to/2-typed.png"
 read x y w h <<< "$(at "$s" weather)"; mac/build/hand right $(( x + 60 )) $(( high - y - 60 )); sleep 1; screencapture -x "$to/3-menu.png"; mac/build/hand click 5 $(( high - 5 )); sleep 0.5
 i=4; for b in waves anime gaming chill plain wallpaper; do say background $b; sleep 1.6; screencapture -x "$to/$i-$b.png"; i=$((i+1)); done
-say background lofi; say size weather L; say tint 0 dark; say tint 1 white; say tint 3 purple; say tint 4 orange; say remove system; say add quote; say opt quote text "Do one thing well"; say add photo; say add youtube; sleep 1.6; screencapture -x "$to/$i-tints.png"
+say background lofi; say remove system; say size weather L; say tint 0 dark; say tint 1 white; say tint 3 orange; say remove music; say add quote; say opt quote text "Do one thing well"; say add photo; say add youtube; sleep 1.6; screencapture -x "$to/$i-tints.png"
 for p in Backgrounds Widgets Layouts Settings; do say open $p; sleep 1.5; screencapture -x "$to/w-$p.png"; done
 for p in weather countdown clock; do say edit $p; sleep 1.2; screencapture -x "$to/e-$p.png"; done; say close
 say music on; sleep 2; s=$(state song); echo "$s" | cut -c1-90; check "the song plays" $([[ "$s" == *"playing true"* ]] && echo 1 || echo 0); say music off
-mac/build/hand cover & cover=$!; sleep 3; a=$(state cover1 | num frames); sleep 3; b=$(state cover2 | num frames); check "it rests while a window covers the desktop" $(( b == a ))
+mac/build/hand cover & cover=$!; sleep 3; a=$(state cover1 | num frames); sleep 3; s=$(state cover2); b=$(num frames <<< "$s"); check "it rests while a window covers the desktop" $([[ "$b" = "$a" && "$s" == *"resting true"* ]] && echo 1 || echo 0)
 c1=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); sleep 6; c2=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); awk "BEGIN{printf \"measure processor while resting: %.1f%% of one core\n\", ($c2-$c1)/6}"
 kill $cover; sleep 2; c=$(state uncover | num frames); check "it moves again afterwards" $(( c > b ))
 kill -0 $id 2>/dev/null; check "it is still running" $(( $? == 0 )); kill $id; wait $id 2>/dev/null; grep -v "^state" "$log" | head -20; exit $bad

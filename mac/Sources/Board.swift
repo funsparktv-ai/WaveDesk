@@ -2,6 +2,9 @@
 import AppKit
 import SwiftUI
 
+// macOS lets clicks fall through see-through pixels, unless a window says it wants the mouse (ignoresMouseEvents = false, set by hand). The first click counts too.
+final class Touch: NSHostingView<AnyView> { override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true } }
+
 final class Tile: NSPanel {
     let item: UUID; weak var board: Board?
     init(_ i: Item, _ b: Board) {
@@ -9,7 +12,7 @@ final class Tile: NSPanel {
         level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1); collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]; isOpaque = false; backgroundColor = .clear; hasShadow = false; isReleasedWhenClosed = false; hidesOnDeactivate = false; becomesKeyOnlyIfNeeded = true; animationBehavior = .none; title = Kind.of(i.type).name; show(i)
     }
     override var canBecomeKey: Bool { true }
-    func show(_ i: Item) { let h = NSHostingView(rootView: Face(item: i)); h.sizingOptions = []; contentView = h; setContentSize(CGSize(width: i.width, height: i.height)) }
+    func show(_ i: Item) { ignoresMouseEvents = false; appearance = NSAppearance(named: i.tint == "white" ? .aqua : .darkAqua); let h = Touch(rootView: AnyView(Face(item: i))); h.sizingOptions = []; contentView = h; setContentSize(CGSize(width: i.width, height: i.height)) }
     override func sendEvent(_ e: NSEvent) {      // press and move to drag, press and let go to click
         if e.type == .rightMouseDown || (e.type == .leftMouseDown && e.modifierFlags.contains(.control)) { board?.menu(item, e, self); return }
         guard e.type == .leftMouseDown else { super.sendEvent(e); return }
