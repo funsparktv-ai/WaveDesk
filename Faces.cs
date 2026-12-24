@@ -46,7 +46,7 @@ static class Sys {
 static class Faces {
     static Color ink, acc; static bool light; public static bool Moving;
     static Color Ink(int a) { return Color.FromArgb(light ? Math.Min(255, a + 20) : a, ink); }
-    static Font Face(string name, string fallback, float px) { Font f = new Font(name, px, GraphicsUnit.Pixel); if (f.Name == name) return f; f.Dispose(); return new Font(fallback, px, GraphicsUnit.Pixel); }
+    public static Font Face(string name, string fallback, float px) { Font f = new Font(name, px, GraphicsUnit.Pixel); if (f.Name == name) return f; f.Dispose(); return new Font(fallback, px, GraphicsUnit.Pixel); }
     static Font Semi(float px) { return Face("Segoe UI Variable Display Semib", "Segoe UI Semibold", px); } static Font Reg(float px) { return Face("Segoe UI Variable Text", "Segoe UI", px); }
     static void Put(Graphics g, string s, Font f, Color c, float x, float y, float w, float h, StringAlignment al) { using (f) using (Brush b = new SolidBrush(c)) using (StringFormat sf = new StringFormat(StringFormatFlags.NoWrap)) { sf.Alignment = al; sf.LineAlignment = StringAlignment.Center; sf.Trimming = StringTrimming.EllipsisCharacter; g.DrawString(s, f, b, new RectangleF(x, y, w, h), sf); } }
     static void L(Graphics g, string s, Font f, int a, float x, float y, float w, float h) { Put(g, s, f, Ink(a), x, y, w, h, StringAlignment.Near); } static void C(Graphics g, string s, Font f, int a, float x, float y, float w, float h) { Put(g, s, f, Ink(a), x, y, w, h, StringAlignment.Center); } static void R(Graphics g, string s, Font f, int a, float x, float y, float w, float h) { Put(g, s, f, Ink(a), x, y, w, h, StringAlignment.Far); }

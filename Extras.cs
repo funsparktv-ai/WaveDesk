@@ -80,11 +80,21 @@ static class Taskbar {
     static IntPtr Ear(IntPtr after) { return N.FindWindowEx((IntPtr)(-3), after, "WaveDeskClearTaskbar", null); }
     static void Tell(int solid) { IntPtr h = Ear(IntPtr.Zero); if (h == heard && solid == sent) return; heard = h; sent = solid; for (; h != IntPtr.Zero; h = Ear(h)) N.PostMessage(h, 0x8001, (IntPtr)solid, IntPtr.Zero); }
     public static void Keep() {      // Explorer starts fresh now and then, so this looks again every few seconds
-        float v = Level; if (v < 0.03f) { Back(); return; } if (Ear(IntPtr.Zero) != IntPtr.Zero) { tries = 0; Tell((int)Math.Round(100 * (1 - Math.Min(1, v)))); return; }
+        float v = Level; if (Ten) { Older(v); return; } if (v < 0.03f) { Back(); return; } if (Ear(IntPtr.Zero) != IntPtr.Zero) { tries = 0; Tell((int)Math.Round(100 * (1 - Math.Min(1, v)))); return; }
         IntPtr h = N.FindWindow("Shell_TrayWnd", null); if (h == IntPtr.Zero || busy || DateTime.UtcNow < again) return; if (h != bar) { bar = h; tries = 0; } if (tries >= 3) return; tries++; again = DateTime.UtcNow.AddSeconds(6); busy = true; uint pid; N.GetWindowThreadProcessId(h, out pid);
         string dll = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "native\\taskbar.dll"); System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { int r = 0; for (int i = 1; i < 6; i++) { r = InitializeXamlDiagnosticsEx("VisualDiagConnection" + i, pid, null, dll, Id, null); if (r != unchecked((int)0x80070490)) break; } if (r < 0) Program.Log(new Exception("taskbar 0x" + r.ToString("X8"))); } catch (Exception e) { tries = 3; Program.Log(e); } busy = false; });
     }
-    public static void Back() { if (Ear(IntPtr.Zero) != IntPtr.Zero) Tell(100); }
+    // Windows 10 draws its taskbar the older way, which the system can make see-through by itself. Explorer puts its own look back now and then (when Start opens, for one), so this repeats.
+    public static readonly bool Ten = Environment.OSVersion.Version.Build < 22000;
+    [StructLayout(LayoutKind.Sequential)] struct Accent { public int State, Flags, Colour, Animation; } [StructLayout(LayoutKind.Sequential)] struct Composition { public int Attribute; public IntPtr Data; public int Size; }
+    [DllImport("user32.dll")] static extern int SetWindowCompositionAttribute(IntPtr h, ref Composition c); static System.Windows.Forms.Timer paint; static bool cleared;
+    static System.Collections.Generic.IEnumerable<IntPtr> Bars() { IntPtr h = N.FindWindow("Shell_TrayWnd", null); if (h != IntPtr.Zero) yield return h; for (h = N.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_SecondaryTrayWnd", null); h != IntPtr.Zero; h = N.FindWindowEx(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null)) yield return h; }
+    static void Older(float v) {
+        if (v < 0.03f) { if (paint != null) paint.Stop(); if (cleared) { cleared = false; foreach (IntPtr h in Bars()) N.PostMessage(h, 0x031E, (IntPtr)1, IntPtr.Zero); } return; }      // asks Explorer to draw its own look again
+        if (paint == null) { paint = new System.Windows.Forms.Timer(); paint.Interval = 250; paint.Tick += delegate { Older(Level); }; } if (!paint.Enabled) paint.Start(); cleared = true;
+        Accent a = new Accent(); a.State = 2; a.Flags = 2; a.Colour = (int)Math.Round(255 * (1 - Math.Min(1, v))) << 24 | 0x181010; IntPtr m = Marshal.AllocHGlobal(16); try { Marshal.StructureToPtr(a, m, false); Composition c = new Composition(); c.Attribute = 19; c.Data = m; c.Size = 16; foreach (IntPtr h in Bars()) SetWindowCompositionAttribute(h, ref c); } finally { Marshal.FreeHGlobal(m); }
+    }
+    public static void Back() { if (Ten) { Older(0); return; } if (Ear(IntPtr.Zero) != IntPtr.Zero) Tell(100); }
 }
 
 static class Menus {
