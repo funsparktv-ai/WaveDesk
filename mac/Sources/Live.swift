@@ -69,7 +69,9 @@ final class Live: ObservableObject {
                 func n(_ a: Any?, _ k: String, _ i: Int) -> Double { ((a as? [String: Any])?[k] as? [Any]).flatMap { i < $0.count ? ($0[i] as? NSNumber)?.doubleValue : nil } ?? 0 }
                 func times(_ a: Any?, _ f: String) -> [Date] { let d = DateFormatter(); d.locale = Locale(identifier: "en_US_POSIX"); d.dateFormat = f; return ((a as? [String: Any])?["time"] as? [String] ?? []).compactMap { d.date(from: $0) } }
                 let c = j["current"] as? [String: Any] ?? [:], h = j["hourly"], y = j["daily"]; func q(_ k: String) -> Double { (c[k] as? NSNumber)?.doubleValue ?? 0 }; guard c["temperature_2m"] != nil else { throw URLError(.cannotParseResponse) }
-                let hours = times(h, "yyyy-MM-dd'T'HH:mm").enumerated().map { Slot(at: $1, temp: n(h, "temperature_2m", $0), code: Int(n(h, "weather_code", $0)), day: n(h, "is_day", $0) > 0) }, days = times(y, "yyyy-MM-dd").enumerated().map { Slot(at: $1, temp: n(y, "temperature_2m_max", $0), low: n(y, "temperature_2m_min", $0), code: Int(n(y, "weather_code", $0))) }
+                var hours: [Slot] = [], days: [Slot] = []
+                for (i, t) in times(h, "yyyy-MM-dd'T'HH:mm").enumerated() { hours.append(Slot(at: t, temp: n(h, "temperature_2m", i), code: Int(n(h, "weather_code", i)), day: n(h, "is_day", i) > 0)) }
+                for (i, t) in times(y, "yyyy-MM-dd").enumerated() { days.append(Slot(at: t, temp: n(y, "temperature_2m_max", i), low: n(y, "temperature_2m_min", i), code: Int(n(y, "weather_code", i)))) }
                 if Store.shared.s.lat == lat && Store.shared.s.lon == lon { weather = Weather(temp: q("temperature_2m"), high: days.first?.temp ?? 0, low: days.first?.low ?? 0, code: Int(q("weather_code")), day: q("is_day") > 0, hours: hours, days: days) }; weatherDue = Date().addingTimeInterval(1200)
             } catch { if weather == nil { weatherNote = "No weather right now, trying again soon" }; weatherDue = Date().addingTimeInterval(180) }
             weatherBusy = false
@@ -90,8 +92,12 @@ final class Live: ObservableObject {
                 let page = try await Live.text("https://www.youtube.com/" + (h.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? h)), id = Live.first(page, "\"externalId\":\"(UC[\\w-]+)\""); if id.isEmpty { channelNote = "Couldn't find that channel"; channelDue = Date().addingTimeInterval(3600); channelBusy = false; return }
                 var subs = Live.first(page, NSRegularExpression.escapedPattern(for: h) + "\\W{1,14}([\\d.,]+[KMB]?) subscribers?", .caseInsensitive); if subs.isEmpty { subs = Live.first(page, "\"accessibilityLabel\":\"([\\d.,]+(?:[KMB]| thousand| million| billion)?) subscribers?, ").replacingOccurrences(of: " thousand", with: "K").replacingOccurrences(of: " million", with: "M").replacingOccurrences(of: " billion", with: "B") }
                 let feed = try await Live.text("https://www.youtube.com/feeds/videos.xml?channel_id=" + id), iso = ISO8601DateFormatter()
-                let v = feed.components(separatedBy: "<entry>").dropFirst().map { Video(id: Live.first($0, "<yt:videoId>(.*?)</yt:videoId>"), title: Live.plain(Live.first($0, "<title>(.*?)</title>")), views: Int(Live.first($0, "statistics views=\"(\\d+)\"")) ?? 0, at: iso.date(from: Live.first($0, "<published>(.*?)</published>")) ?? .distantPast) }.sorted { $0.at > $1.at }
-                if Store.shared.s.channel == h { channel = Channel(name: Live.plain(Live.first(feed, "<title>(.*?)</title>")), subs: subs, videos: Array(v)); channelNote = channel!.name }; channelDue = Date().addingTimeInterval(900)
+                var v: [Video] = []; for e in feed.components(separatedBy: "<entry>").dropFirst() {
+                    let id = Live.first(e, "<yt:videoId>(.*?)</yt:videoId>"), title = Live.plain(Live.first(e, "<title>(.*?)</title>")), views = Int(Live.first(e, "statistics views=\"(\\d+)\"")) ?? 0, at = iso.date(from: Live.first(e, "<published>(.*?)</published>")) ?? Date.distantPast
+                    v.append(Video(id: id, title: title, views: views, at: at))
+                }
+                v.sort { $0.at > $1.at }
+                if Store.shared.s.channel == h { channel = Channel(name: Live.plain(Live.first(feed, "<title>(.*?)</title>")), subs: subs, videos: v); channelNote = channel!.name }; channelDue = Date().addingTimeInterval(900)
             } catch { if channel == nil { channelNote = "No answer from YouTube, trying again soon" }; channelDue = Date().addingTimeInterval(240) }
             channelBusy = false
         }
@@ -102,7 +108,9 @@ final class Live: ObservableObject {
     private func demo() {
         cpu = 0.18; memory = 0.46; battery = 0.86; plugged = false; disk = 0.39; past = (0..<60).map { 0.16 + 0.10 * sin(Double($0) * 0.35) + 0.07 * sin(Double($0) * 0.9) }
         let c = Calendar.current, h = c.date(bySetting: .minute, value: 0, of: now) ?? now, t = [14.0, 14, 13, 12, 12, 11, 11], k = [2, 2, 3, 61, 61, 3, 0]
-        weather = Weather(temp: 14, high: 17, low: 9, code: 2, day: true, hours: (0..<7).map { Slot(at: h.addingTimeInterval(Double($0) * 3600), temp: t[$0], code: k[$0], day: $0 < 4) }, days: (0..<6).map { Slot(at: now.addingTimeInterval(Double($0) * 86400), temp: 17 - Double($0 % 3), low: 9 - Double($0 % 2), code: k[$0]) })
+        var hs: [Slot] = [], ds: [Slot] = []; for i in 0..<7 { hs.append(Slot(at: h.addingTimeInterval(Double(i) * 3600), temp: t[i], code: k[i], day: i < 4)) }
+        for i in 0..<6 { ds.append(Slot(at: now.addingTimeInterval(Double(i) * 86400), temp: 17 - Double(i % 3), low: 9 - Double(i % 2), code: k[i])) }
+        weather = Weather(temp: 14, high: 17, low: 9, code: 2, day: true, hours: hs, days: ds)
     }
 }
 

@@ -136,11 +136,12 @@ struct Face: View {
     }
 
     // ---- the scene's song
+    func bar(_ i: Int, _ play: Bool) -> CGFloat { if !play { return 4 }; let t = live.now.timeIntervalSince1970.truncatingRemainder(dividingBy: 1000), a = t * (1.1 + Double(i % 3)) + Double(i) * 1.3; return 7 + 15 * CGFloat(abs(sin(a))) }
     var music: some View {
         let on = store.s.music && Scene1.of(store.s.background).song, play = on && !tune.held, scene = Scene1.of(store.s.background)
         let art = Group { if let i = Thumbs.of(scene.id) { Image(decorative: i, scale: 2).resizable().aspectRatio(contentMode: .fill) } else { ink.opacity(0.16) } }
         let press = Button { if preview { return }; if on { tune.held.toggle(); tune.sync() } else { tune.held = false; store.s.music = true } } label: { Image(systemName: play ? "pause.fill" : "play.fill").font(.system(size: 19)).frame(width: 40, height: 34).background(Capsule().fill(ink.opacity(0.16))) }.buttonStyle(.plain).disabled(!scene.song).accessibilityLabel(play ? "Pause" : "Play")
-        let bars = HStack(alignment: .center, spacing: 5) { ForEach(0..<4, id: \.self) { i in Capsule().fill(acc.opacity(0.9)).frame(width: 5, height: play ? 7 + 15 * abs(sin(live.now.timeIntervalSince1970.truncatingRemainder(dividingBy: 1000) * (1.1 + Double(i % 3)) + Double(i) * 1.3)) : 4) } }.frame(height: 24).animation(.easeInOut(duration: 0.9), value: live.now)
+        let bars = HStack(alignment: .center, spacing: 5) { ForEach(0..<4, id: \.self) { i in Capsule().fill(acc.opacity(0.9)).frame(width: 5, height: bar(i, play)) } }.frame(height: 24).animation(.easeInOut(duration: 0.9), value: live.now)
         return Group {
             if small { VStack(alignment: .leading, spacing: 5) { HStack { art.frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 11)); Spacer(); bars; Spacer() }; Text(scene.name).font(f(14.5)).lineLimit(1); press }.padding(14) }
             else { HStack(spacing: 16) { art.frame(width: 128, height: 128).clipShape(RoundedRectangle(cornerRadius: 16)); VStack(alignment: .leading, spacing: 4) { bars; Text(scene.name).font(f(17)).lineLimit(1); Text(!scene.song ? "No song for this one" : on ? "WaveDesk" : "Music is off").font(f(13, .regular)).foregroundStyle(soft).padding(.bottom, 4); press }; Spacer(minLength: 0) }.padding(.horizontal, 16) }
