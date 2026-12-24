@@ -1,0 +1,19 @@
+name: Windows 10
+on:
+  push:
+    branches: [win10]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022      # the same taskbar, desktop layers and icon font as Windows 10
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: .\build.cmd
+        shell: cmd
+      - run: ./tests/win10.ps1
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
