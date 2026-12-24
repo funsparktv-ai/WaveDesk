@@ -189,14 +189,17 @@ partial class Wall : NativeWindow {
     readonly int w, h; readonly Gpu gpu; readonly float[] c = new float[Floats]; public static double FixedHour = -1;
     double t, clock; DateTime last = DateTime.UtcNow, star = DateTime.UtcNow.AddSeconds(8); int second = -1; readonly Random rnd = new Random(); float mxs, mys;
 
+    // The window that holds the desktop icons. Everything you can point at goes in here, in front of the icon layer.
+    // From Windows 11 24H2 the wallpaper is in the same window. Before that it has its own, behind this one, where the mouse never reaches.
+    public IntPtr Front;
     public Wall(Rectangle s, string dir) {
         w = s.Width; h = s.Height;
         IntPtr prog = N.FindWindow("Progman", null), r;
         N.SendMessageTimeout(prog, 0x052C, (IntPtr)0xD, (IntPtr)1, 0, 1000, out r);   // ask Explorer for a layer behind the icons
-        IntPtr view = N.FindWindowEx(prog, IntPtr.Zero, "SHELLDLL_DefView", null), parent = prog;
+        IntPtr view = N.FindWindowEx(prog, IntPtr.Zero, "SHELLDLL_DefView", null), parent = prog; Front = prog;
         if (view == IntPtr.Zero) {   // older layout: icons live in a separate WorkerW
             N.EnumWindows(delegate(IntPtr x, IntPtr l) {
-                if (N.FindWindowEx(x, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero) parent = N.FindWindowEx(IntPtr.Zero, x, "WorkerW", null);
+                if (N.FindWindowEx(x, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero) { Front = x; IntPtr b = N.FindWindowEx(IntPtr.Zero, x, "WorkerW", null); if (b != IntPtr.Zero) parent = b; }
                 return true; }, IntPtr.Zero);
         }
         CreateParams cp = new CreateParams();
@@ -695,7 +698,7 @@ static class Program {
         if (again) Thread.Sleep(3000);
         for (int i = 0; i < 60 && N.FindWindow("Progman", null) == IntPtr.Zero; i++) Thread.Sleep(500);
         Music.Init(dir); wall = new Wall(Screen.PrimaryScreen.Bounds, dir); panel = new Panel2();
-        IntPtr under = N.GetAncestor(wall.Handle, 1); dock = new Dock(dir, desktop, under); dock.Refresh();
+        IntPtr under = wall.Front; dock = new Dock(dir, desktop, under); dock.Refresh();
         wall.OpenBoard(dir, under, (int)(dock.Plate.Height > 0 ? dock.Plate.Top : Screen.PrimaryScreen.WorkingArea.Bottom - 86));
         search = new Search(desktop); game = new GameMode(); settings = new SettingsWindow(); todo = new TodoWindow(); editor = new WidgetEditor(); gallery = new Gallery(); layouts = new LayoutsWindow(); guide = new Guide(); system = new SystemWindow(); back = new BackWindow(dir); toast = new Toast(); main = new Control(); main.CreateControl(); IntPtr mh = main.Handle; Bots.Warm(desktop); key = new Hotkey(delegate { search.Start(null, null); }); HotkeyName = key.Register(); DeskMenu.Start(key.Handle); Taskbar.Keep(); Media.Start();
         string off = Path.Combine(dir, "dock.off"); UseDock(!File.Exists(off) && Cfg.On("welcomed", false));      // desktop icons stay until the first start has asked
@@ -729,7 +732,7 @@ static class Program {
             if (preload && !panel.Busy) try { preload = Panel2.PreloadOne(desktop); } catch (Exception e) { preload = false; Log(e); }
             int pace = preload ? 150 : 700; if (check.Interval != pace) check.Interval = pace;
             if (beat % 4 == 0) Taskbar.Keep(); if (++beat % 6 == 0 && !panel.Busy) try { if (dock.Refresh()) { Plate(); preload = true; } } catch (Exception e) { Log(e); }
-            bool full = Full(); Music.Quiet(locked || GameOn || full || (Media.Has && Media.Playing)); wall.Watch(covered || locked || GameOn); Media.Rest = (covered || locked || GameOn) && !Music.On; if (!GameOn) Sorter.Tick(dir, desktop); if (!covered && !locked && !GameOn) { Todo.NewDay(); bool we = false, yt = false, ig = false, mu = false; foreach (Widget q in wall.Board) { if (q.Type == "weather") we = true; if (q.Type == "youtube") yt = true; if (q.Type == "instagram") ig = true; if (q.Type == "music") mu = true; } Media.Wanted = mu || Music.On; if (we) Weather.Tick(); if (yt) Channel.Tick();     // nothing is fetched for a widget that isn't there
+            bool full = full2; Music.Quiet(locked || GameOn || full || (Media.Has && Media.Playing)); wall.Watch(covered || locked || GameOn); Media.Rest = (covered || locked || GameOn) && !Music.On; if (!GameOn) Sorter.Tick(dir, desktop); if (!covered && !locked && !GameOn) { Todo.NewDay(); bool we = false, yt = false, ig = false, mu = false; foreach (Widget q in wall.Board) { if (q.Type == "weather") we = true; if (q.Type == "youtube") yt = true; if (q.Type == "instagram") ig = true; if (q.Type == "music") mu = true; } Media.Wanted = mu || Music.On; if (we) Weather.Tick(); if (yt) Channel.Tick();     // nothing is fetched for a widget that isn't there
                  if (ig) Insta.Tick(); int seen = Weather.Version + Channel.Version * 1000; if (weatherSeen != seen) { weatherSeen = seen; settings.Again(); }
                 if (beat % 6 == 3 && Cfg.On("dock.dots", true)) ThreadPool.QueueUserWorkItem(delegate { try { Running.Scan(); } catch (Exception e) { Log(e); } }); if (beat % 6 == 5) { dock.Dots(); if (dock.DotsChanged) Plate(); }
             }
@@ -745,10 +748,13 @@ static class Program {
             if (locked || covered) want = 1000;
             if (frame.Interval != want) frame.Interval = want;
         };
-        frame.Start(); hover.Start(); check.Start();
+        WatchFull(); frame.Start(); hover.Start(); check.Start();
         Application.Run();
     }
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
+    // Windows answers this one through the taskbar, so it waits for as long as the taskbar is stuck. On its own thread it can't take the dock with it.
+    static volatile bool full2;
+    static void WatchFull() { Thread t = new Thread(delegate() { while (true) { try { full2 = Full(); } catch { } Thread.Sleep(700); } }); t.IsBackground = true; t.Start(); }
     static bool Full() { int s; return SHQueryUserNotificationState(out s) == 0 && (s == 2 || s == 3 || s == 4); }     // a game, a film or a presentation fills the screen
     public static bool FoldersMissing { get { return Sorter.Missing(desktop); } }
     public static void SetUpFolders() { Say("Sorting your apps into folders\u2026"); Sorter.SetUp(dir, desktop, delegate(int f, int n) { OnMain(delegate { dock.Refresh(); Plate(); preload = true; Say(f == 0 ? "No folders were needed" : n + " apps sorted into " + f + " new folders"); }); }); }

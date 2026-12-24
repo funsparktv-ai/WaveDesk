@@ -13,10 +13,10 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
-[assembly: AssemblyTitle("WaveDesk Setup")] [assembly: AssemblyProduct("WaveDesk")] [assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyTitle("WaveDesk Setup")] [assembly: AssemblyProduct("WaveDesk")] [assembly: AssemblyVersion("1.0.1.0")]
 
 static class Setup {
-    const string RUN = "Software\\Microsoft\\Windows\\CurrentVersion\\Run", GONE = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"; public const string Version = "1.0.0";
+    const string RUN = "Software\\Microsoft\\Windows\\CurrentVersion\\Run", GONE = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"; public const string Version = "1.0.1";
     static string app = "WaveDesk"; public static string Dir; static bool silent, purge, start = true; [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     static Stream Pack { get { return Assembly.GetExecutingAssembly().GetManifestResourceStream("pack.zip"); } }
     static string Menu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), app + ".lnk"); } }
