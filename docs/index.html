@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-scene="anime">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WaveDesk, moving scenes and widgets for Windows 11</title>
+<meta name="description" content="Moving scenes with their own music, glass widgets and a dock for Windows 11.">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="hero"><div class="scenes"><img data-scene-img="waves" loading=lazy src="img/waves.webp" alt=""><img data-scene-img="anime" class=on src="img/anime.webp" alt=""><img data-scene-img="gaming" loading=lazy src="img/gaming.webp" alt=""><img data-scene-img="chill" loading=lazy src="img/chill.webp" alt=""><img data-scene-img="lofi" loading=lazy src="img/lofi.webp" alt=""></div>
+<header class="wrap"><a class="name" href="index.html">WaveDesk</a><a href="setup.html">Set up</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></header>
+<main class="wrap">
+<div class="text"><h1>Give your Windows desktop a place to be</h1>
+<p>Moving scenes with their own music, glass widgets, and a dock that opens your folders when you point at them</p>
+<div class="get"><a class="main" href="https://github.com/funsparktv-ai/WaveDesk/releases/latest/download/WaveDesk-Setup.exe">Download setup</a><a href="https://github.com/funsparktv-ai/WaveDesk/releases/latest/download/WaveDesk-Standalone.zip">Standalone zip</a></div>
+<p class="soon">Free, for Windows 11. New here? Read the <a href="setup.html">setup guide</a></p></div>
+<section class="window picker" aria-label="Try a scene"><img class="art left" src="img/anime-left.webp" alt=""><img class="art right" src="img/anime-right.webp" alt="">
+<h2>Pick a background</h2>
+<div class="tiles">
+<button class="tile" data-to="waves" aria-pressed="false"><img src="img/waves-small.webp" alt="" width="480" height="270">Waves</button>
+<button class="tile" data-to="anime" aria-pressed="true"><img src="img/anime-small.webp" alt="" width="480" height="270">Anime</button>
+<button class="tile" data-to="gaming" aria-pressed="false"><img src="img/gaming-small.webp" alt="" width="480" height="270">Gaming</button>
+<button class="tile" data-to="chill" aria-pressed="false"><img src="img/chill-small.webp" alt="" width="480" height="270">Chill</button>
+<button class="tile" data-to="lofi" aria-pressed="false"><img src="img/lofi-small.webp" alt="" width="480" height="270">Lofi</button>
+</div>
+</section>
+</main></div>
+<section class="wrap about"><div class="shot"><h2>What's on the desktop</h2><img src="img/desktop.webp" alt="WaveDesk with the Chill scene, showing a clock, calendar, countdown, to-do list and the dock" width="1366" height="768"></div>
+<dl>
+<div><dt>Five scenes, or your own</dt><dd>Waves, Anime, Gaming, Chill and Lofi move slowly behind your widgets. You can also use a video, a GIF, a picture, or the wallpaper you already have</dd></div>
+<div><dt>Music made for each scene</dt><dd>Every scene has an original track. It's off until you turn it on, and it goes quiet for games, films and other players</dd></div>
+<div><dt>Widgets you move around</dt><dd>Clock, calendar, weather, to-do, countdown, music, YouTube, Instagram and more, in four sizes. Save an arrangement and switch between them</dd></div>
+<div><dt>A dock for your folders</dt><dd>Point at a folder to see what's inside. Alt + Space finds any app, does sums, and adds tasks</dd></div>
+<div><dt>Quiet when you're busy</dt><dd>Drawing stops when a window covers the desktop, the PC is locked or the screen is off</dd></div>
+<div><dt>No account</dt><dd>Your settings and files stay on your PC. The <a href="privacy.html">privacy policy</a> lists the few things a widget can send</dd></div>
+</dl></section>
+<script type="module">
+import { live } from "./scenes.js"
+const show = live(document.querySelector(".scenes"), "anime")
+const root = document.documentElement, left = document.querySelector('.art.left'), right = document.querySelector('.art.right')
+document.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => {
+  const s = t.dataset.to
+  if (root.dataset.scene === s) return
+  root.dataset.scene = s; show(s)
+  document.querySelectorAll('.tile').forEach(o => o.setAttribute('aria-pressed', o === t))
+  document.querySelectorAll('[data-scene-img]').forEach(i => i.classList.toggle('on', i.dataset.sceneImg === s))
+  left.src = `img/${s}-left.webp`; right.src = `img/${s}-right.webp`
+  right.classList.toggle('moon', s === 'chill' || s === 'gaming')
+}))
+</script>
+<footer><div class="wrap"><a href="index.html">WaveDesk</a><a href="setup.html">Set up</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/funsparktv-ai/WaveDesk/blob/main/LICENSE">Licence</a><a href="https://github.com/funsparktv-ai/WaveDesk">GitHub</a><span>Weather data by Open-Meteo. Not affiliated with Microsoft, Google or Meta</span></div></footer>
+</body>
+</html>

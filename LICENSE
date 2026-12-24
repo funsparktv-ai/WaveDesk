@@ -1,0 +1,43 @@
+WaveDesk Licence
+
+Copyright (c) 2026 funsparktv-ai. All rights reserved.
+
+WaveDesk is free to use, but it is not open source. "WaveDesk" here means
+everything in this project and its downloads: the program, source code,
+scenes, music, drawings, icons, pictures and text.
+
+YOU MAY
+- Download WaveDesk from its official page and use it for free, at home or at
+  work, on your own PCs.
+- Read the source code, and build or change it for your own private use.
+- Keep a backup copy for yourself.
+- Share the link to the official page.
+- Show WaveDesk in videos, streams and screenshots, including paid ones.
+
+YOU MAY NOT, without written permission from the copyright holder
+- Give, upload, mirror, publish or sell copies of WaveDesk or any part of it,
+  changed or unchanged, under any name.
+- Use its code, scenes, music, drawings or icons in another project.
+- Share a changed version of it, or anything made from it.
+- Say or suggest that you made it, or remove this notice.
+
+GITHUB
+GitHub's Terms of Service let its users view and fork public projects on
+GitHub itself. This licence gives no rights beyond that.
+
+OTHER PEOPLE'S WORK
+native/taskbar.dll contains small parts of the mingw-w64 runtime. Those parts
+keep their own licences, which are in native/mingw-w64-COPYING.txt. Nothing
+here limits the rights those licences give you.
+
+NO WARRANTY
+WaveDesk is provided "as is", without warranty of any kind, express or
+implied. As far as the law allows, the copyright holder is not liable for any
+claim, damage or loss that comes from WaveDesk or its use.
+
+ENDING
+Your permission ends if you break this licence. You must then stop using
+WaveDesk and delete your copies.
+
+If this licence and the terms of use (TERMS.md) disagree, this licence
+applies.

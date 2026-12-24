@@ -1,0 +1,87 @@
+/* The same look as the app: plain charcoal, one accent from the scene, and small drawings on the top edge of a window. */
+:root {
+  --base: #171719; --well: #101012; --raised: #212124; --lit: #2d2d31; --line: rgba(255, 255, 255, .09);
+  --ink: #eeece7; --dim: #a8a6a1; --mute: #8d8b86; --accent: #ff9e7c;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+}
+[data-scene=waves] { --accent: #ff9e7c } [data-scene=anime] { --accent: #ffa4b8 } [data-scene=gaming] { --accent: #5cd6e6 } [data-scene=chill] { --accent: #9cd3c5 } [data-scene=lofi] { --accent: #f1ad70 }
+* { box-sizing: border-box }
+p, dd, li { text-wrap: pretty }
+html { color-scheme: dark; -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--base); color: var(--ink); font: 400 16px/26px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif }
+h1, h2, h3 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-weight: 600; margin: 0 }
+a { color: inherit; text-decoration-color: var(--mute); text-underline-offset: 3px; transition: color .15s var(--ease) }
+a:hover { color: var(--accent); text-decoration-color: currentColor }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px }
+.wrap { width: min(1120px, 100% - 48px); margin-inline: auto }
+
+/* top bar */
+header { position: relative; z-index: 2; display: flex; align-items: center; gap: 28px; height: 72px }
+header a { text-decoration: none; font-size: 15px; color: var(--ink) }
+header .name { font: 600 18px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin-right: auto }
+
+/* the scene behind everything */
+.scenes { position: absolute; inset: 0; overflow: hidden; background: #101018 }
+.scenes img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s var(--ease) }
+.scenes img.on { opacity: 1 }
+.scenes canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s var(--ease) }
+.scenes canvas.on { opacity: 1; transition-duration: .6s }
+.scenes::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--base), transparent 22%), linear-gradient(to bottom, rgba(16, 16, 24, .32), transparent 60%) }
+
+/* home */
+.hero { position: relative; min-height: 100vh; padding-bottom: 72px }
+.hero .text { position: relative; z-index: 1; padding: clamp(32px, 6vh, 72px) 0 104px }
+.hero h1 { font-size: clamp(36px, 5.4vw, 64px); line-height: 1.06; letter-spacing: -.02em; max-width: 13em; text-wrap: balance }
+.hero p { font-size: 19px; line-height: 30px; color: #dcdad5; max-width: 31em; margin: 20px 0 0 }
+.hero .soon { font-size: 15px; line-height: 24px; color: var(--ink); margin-top: 16px }
+
+.get { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px }
+.get a { padding: 10px 20px; border-radius: 9px; font-size: 15px; line-height: 24px; font-weight: 600; text-decoration: none; background: rgba(23, 23, 25, .82); border: 1px solid rgba(255, 255, 255, .16); transition: background-color .15s var(--ease) }
+.get a:hover { color: var(--ink); background: var(--lit) } .get .main { background: var(--ink); border-color: var(--ink); color: var(--base) } .get .main:hover { background: #fff; color: var(--base) }
+
+/* a WaveDesk window */
+.window { position: relative; z-index: 1; background: var(--base); border: 1px solid rgba(255, 255, 255, .13); border-radius: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, .45) }
+.art { position: absolute; top: -56px; height: 86px; pointer-events: none }
+.art.left { left: 12px } .art.right { right: 52px }
+.art.moon { height: 56px } [data-scene=anime] .art.right { right: -40px }
+.picker { width: min(860px, 100%); margin-inline: auto; padding: 24px }
+.picker h2 { font-size: 20px; line-height: 28px; margin-bottom: 20px }
+.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px }
+.tile { padding: 0; border: 0; background: none; color: var(--dim); font: inherit; font-size: 14px; line-height: 20px; text-align: left; cursor: pointer; transition: color .15s var(--ease) }
+.tile img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; margin-bottom: 10px; box-shadow: 0 0 0 1px var(--line); transition: box-shadow .15s var(--ease) }
+.tile:hover { color: var(--ink) } .tile:hover img { box-shadow: 0 0 0 1px rgba(255, 255, 255, .45) }
+.tile[aria-pressed=true] { color: var(--ink); font-weight: 600 } .tile[aria-pressed=true] img { box-shadow: 0 0 0 3px var(--base), 0 0 0 5px var(--ink) }
+
+.about { padding: 72px 0 96px; display: grid; grid-template-columns: 1fr 1fr; gap: 64px }
+.about { align-items: start } .about h2 { font-size: 32px; line-height: 40px; letter-spacing: -.01em }
+.shot { position: sticky; top: 48px } .shot img { display: block; width: 100%; height: auto; margin-top: 24px; border-radius: 12px; border: 1px solid var(--line) }
+.about dl { margin: 0 } .about div + div { border-top: 1px solid var(--line); padding-top: 24px; margin-top: 24px }
+.about dt { font-weight: 600; font-size: 17px } .about dd { margin: 4px 0 0; color: var(--dim); max-width: 38em }
+
+/* setup guide, privacy policy and terms */
+.page { position: relative } .page .scenes { height: 400px }
+.doc { width: min(760px, 100% - 32px); margin: 80px auto 96px; padding: 40px 48px 48px }
+.doc h1 { font-size: 32px; line-height: 40px; letter-spacing: -.01em }
+.doc h1 + p { color: var(--mute); font-size: 14px; margin: 4px 0 24px }
+.doc h2 { font-size: 20px; line-height: 28px; margin: 40px 0 8px }
+.doc p, .doc ul, .doc ol { margin: 0 0 16px; color: #cfcdc8 } .doc strong { color: var(--ink); font-weight: 600 }
+.doc h1 + p + p { background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px }
+.doc ul, .doc ol { padding-left: 20px } code { font: 14px/1 Consolas, monospace; color: var(--ink); overflow-wrap: anywhere } .doc li { margin-bottom: 6px } .doc li::marker { color: var(--accent) }
+.scroll { overflow-x: auto; margin: 0 0 16px } table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 23px }
+th { text-align: left; font-weight: 400; color: var(--mute); font-size: 14px } th, td { padding: 12px 16px 12px 0; border-bottom: 1px solid var(--line); vertical-align: top } td { color: #cfcdc8 } td:first-child { color: var(--ink); min-width: 116px }
+
+footer { border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: 14px; line-height: 22px; color: var(--mute) }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px } footer a { color: var(--dim); text-decoration: none } footer span { margin-left: auto }
+
+/* one entrance: the words, then the window */
+@keyframes rise { from { opacity: 0; transform: translateY(12px) } }
+.hero .text { animation: rise .5s var(--ease) both } .picker, .doc { animation: rise .5s .08s var(--ease) both }
+
+@media (max-width: 720px) {
+  header { gap: 20px; height: 64px } .hero .text { padding: 24px 0 96px } .hero p { font-size: 17px; line-height: 27px }
+  .picker { padding: 20px 16px } .tiles { grid-template-columns: repeat(2, 1fr) }
+  .art { height: 72px; top: -47px } .art.moon { height: 47px } .art.right { right: 24px } [data-scene=anime] .art.right { right: -20px }
+  .about { grid-template-columns: 1fr; gap: 32px; padding: 48px 0 64px } .shot { position: static } .about h2 { font-size: 28px; line-height: 36px }
+  .page .scenes { height: 300px } .doc { margin-top: 72px; padding: 28px 20px 32px } footer span { margin-left: 0; width: 100% }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }

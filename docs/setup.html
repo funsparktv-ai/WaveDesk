@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-scene="chill">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up WaveDesk</title>
+<meta name="description" content="How to install WaveDesk, or run it from a folder, on Windows 11.">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page"><div class="scenes"><img class="on" src="img/chill.webp" alt=""></div>
+<header class="wrap"><a class="name" href="index.html">WaveDesk</a><a href="setup.html">Set up</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></header>
+<main class="window doc"><img class="art left" src="img/chill-left.webp" alt=""><img class="art right moon" src="img/chill-right.webp" alt="">
+<h1>Set up WaveDesk</h1>
+<p>For Windows 11</p>
+<p><strong>In short:</strong> download <code>WaveDesk-Setup.exe</code>, run it, choose a background. No account and no administrator password needed.</p>
+<h2>1. Download</h2>
+<p>Get one of these from the <a href="https://github.com/funsparktv-ai/WaveDesk/releases/latest">releases page</a>:</p>
+<ul>
+<li><strong>WaveDesk-Setup.exe</strong> is the normal choice. It installs WaveDesk, adds it to the Start menu, and can start it with Windows</li>
+<li><strong>WaveDesk-Standalone.zip</strong> is for running it from a folder, without installing anything</li>
+</ul>
+<h2>2. Start it</h2>
+<p><strong>With the setup file:</strong></p>
+<ol>
+<li>Open <code>WaveDesk-Setup.exe</code></li>
+<li>If Windows says it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. This appears because WaveDesk isn't signed with a paid certificate</li>
+<li>Press <strong>Install</strong>. WaveDesk opens by itself</li>
+</ol>
+<p><strong>With the zip:</strong></p>
+<ol>
+<li>Right-click the zip and choose <strong>Extract All</strong>. Don't run it from inside the zip</li>
+<li>Put the <code>WaveDesk</code> folder where it can stay, such as Documents. Your settings are saved inside it</li>
+<li>Open <code>WaveDesk.exe</code> in that folder. If Windows warns you, choose <strong>More info</strong>, then <strong>Run anyway</strong></li>
+</ol>
+<h2>3. Choose your look</h2>
+<p>First, pick a background. You can turn its music on here too. Next come a few switches, and you can change them all later in Settings:</p>
+<ul>
+<li><strong>Glass dock</strong> puts your folders in a bar at the bottom of the screen</li>
+<li><strong>Sort my apps into folders</strong> makes Games, Code, Create, Social, Media and Tools on your desktop, with shortcuts to your apps. Folders you already have stay as they are</li>
+<li><strong>Clear taskbar</strong> shows your background behind the Windows taskbar</li>
+</ul>
+<p>While the dock is on, your normal desktop icons are hidden. They aren't deleted, and they come back when you quit WaveDesk.</p>
+<h2>4. The things you'll use most</h2>
+<ul>
+<li><strong>Dock:</strong> point at a folder to see what's inside</li>
+<li><strong>Search:</strong> press Alt + Space, or Ctrl + Space if another app already uses that</li>
+<li><strong>Move a widget:</strong> drag it</li>
+<li><strong>Change a widget:</strong> point at it, then press the gear in its corner</li>
+<li><strong>Menu:</strong> right-click an empty part of the desktop. Hold Shift for the normal Windows menu</li>
+<li><strong>Settings:</strong> the gear at the end of the dock</li>
+</ul>
+<h2>Update</h2>
+<ul>
+<li><strong>Setup file:</strong> run the newest <code>WaveDesk-Setup.exe</code>. Your settings stay</li>
+<li><strong>Zip:</strong> quit WaveDesk, then copy the new files over the old ones. Your settings stay</li>
+</ul>
+<h2>Remove</h2>
+<ul>
+<li><strong>Setup file:</strong> open Windows Settings, then Apps, Installed apps, WaveDesk, Uninstall</li>
+<li><strong>Zip:</strong> turn off Start with Windows in WaveDesk's Settings if you turned it on, quit WaveDesk, then delete the folder. If Windows says <code>taskbar.dll</code> is in use, restart the PC and delete it then</li>
+</ul>
+<h2>If something goes wrong</h2>
+<ul>
+<li><strong>Windows blocks it and there is no Run anyway:</strong> Smart App Control is on. It blocks apps that aren't signed, so WaveDesk can't run on that PC</li>
+<li><strong>My desktop icons are gone:</strong> they're only hidden. Quit WaveDesk, or turn off Glass dock in Settings</li>
+<li><strong>The taskbar isn't clear:</strong> move the Clear taskbar slider in Settings. If it says "Not on this PC", your version of Windows doesn't allow it</li>
+<li><strong>It isn't moving:</strong> it pauses while windows cover the desktop. It also stays still if you paused it from the icon by the clock</li>
+<li><strong>Something else:</strong> open an issue on <a href="https://github.com/funsparktv-ai/WaveDesk/issues">the project page</a>. Issues are public, so leave out private details</li>
+</ul>
+</main></div>
+<script type="module">import { live } from "./scenes.js"; live(document.querySelector(".scenes"), "chill")</script>
+<footer><div class="wrap"><a href="index.html">WaveDesk</a><a href="setup.html">Set up</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/funsparktv-ai/WaveDesk/blob/main/LICENSE">Licence</a><a href="https://github.com/funsparktv-ai/WaveDesk">GitHub</a><span>Weather data by Open-Meteo. Not affiliated with Microsoft, Google or Meta</span></div></footer>
+</body>
+</html>

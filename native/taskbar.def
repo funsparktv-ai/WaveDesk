@@ -1,0 +1,4 @@
+LIBRARY taskbar
+EXPORTS
+    DllGetClassObject = GetClass PRIVATE
+    DllCanUnloadNow = CanUnload PRIVATE
