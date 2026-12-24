@@ -18,7 +18,9 @@ final class App: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ n: Notification) { Store.shared.save() }
     @objc func sleeps() { asleep = true; look(); Tune.shared.sync() }
     @objc func wakes() { asleep = false; look(); Tune.shared.sync() }
-    @objc func screens() {
+    private var known = ""
+    @objc func screens() {      // macOS also reports every change of the Dock here, and that must not restart the background
+        let now = NSScreen.screens.map { "\($0.frame) \($0.backingScaleFactor)" }.joined(separator: "|"); if now == known && !walls.isEmpty { placed(); return }; known = now
         walls.forEach { $0.close() }; walls = NSScreen.screens.map { Wall($0) }; link?.invalidate(); link = nil
         guard let v = walls.first?.window.contentView else { return }; let l = v.displayLink(target: self, selector: #selector(step(_:))); l.add(to: .main, forMode: .common); link = l; rate(); placed()
     }

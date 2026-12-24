@@ -23,15 +23,15 @@ struct Saved: Codable {
 struct Kind { let type, name, symbol, about: String; let sizes: [String]; let start: String
     static let all = [
         Kind(type: "clock", name: "Clock", symbol: "clock", about: "The time, round or digital", sizes: ["S", "M"], start: "S"),
-        Kind(type: "calendar", name: "Calendar", symbol: "calendar", about: "This month, with today marked", sizes: ["S", "V"], start: "S"),
-        Kind(type: "weather", name: "Weather", symbol: "cloud.sun", about: "Now, the next hours and days", sizes: ["S", "M", "L"], start: "M"),
-        Kind(type: "system", name: "System", symbol: "cpu", about: "Processor, memory, battery, disk", sizes: ["S", "M"], start: "M"),
+        Kind(type: "calendar", name: "Calendar", symbol: "calendar", about: "This month at a glance", sizes: ["S", "V"], start: "S"),
+        Kind(type: "weather", name: "Weather", symbol: "cloud.sun", about: "Now, later and this week", sizes: ["S", "M", "L"], start: "M"),
+        Kind(type: "system", name: "System", symbol: "cpu", about: "How busy your Mac is", sizes: ["S", "M"], start: "M"),
         Kind(type: "todo", name: "To do", symbol: "checklist", about: "Tasks you can tick off", sizes: ["M", "L"], start: "M"),
         Kind(type: "countdown", name: "Countdown", symbol: "hourglass", about: "Days until something", sizes: ["S", "M"], start: "M"),
         Kind(type: "music", name: "Music", symbol: "music.note", about: "The scene's own song", sizes: ["S", "M"], start: "M"),
         Kind(type: "photo", name: "Photo", symbol: "photo", about: "A picture you choose", sizes: ["S", "M", "V", "L"], start: "M"),
         Kind(type: "quote", name: "Quote", symbol: "quote.opening", about: "A line you like", sizes: ["M"], start: "M"),
-        Kind(type: "youtube", name: "YouTube", symbol: "play.rectangle", about: "A channel's numbers and videos", sizes: ["S", "M"], start: "M") ]
+        Kind(type: "youtube", name: "YouTube", symbol: "play.rectangle", about: "A channel you follow", sizes: ["S", "M"], start: "M") ]
     static func of(_ t: String) -> Kind { all.first { $0.type == t } ?? all[0] }
 }
 
@@ -83,6 +83,7 @@ enum Look {
         case "green": return [0.14, 0.62, 0.48, 0.55]; case "orange": return [0.96, 0.54, 0.26, 0.60]; case "red": return [0.88, 0.24, 0.34, 0.55]; default: return [0, 0, 0, 0] }
     }
     static func highlight(_ a: String, light: Bool) -> Color {
-        switch a { case "yellow": return Color(red: 1, green: 0.831, blue: 0.361); case "pink": return Color(red: 1, green: 0.557, blue: 0.745); case "mint": return Color(red: 0.494, green: 0.941, blue: 0.706); case "sky": return Color(red: 0.502, green: 0.800, blue: 1); case "coral": return Color(red: 1, green: 0.502, blue: 0.439); default: return light ? Color(red: 0.478, green: 0.302, blue: 0.922) : .white }
+        let k: (Double, Double, Double); switch a { case "yellow": k = (1, 0.831, 0.361); case "pink": k = (1, 0.557, 0.745); case "mint": k = (0.494, 0.941, 0.706); case "sky": k = (0.502, 0.800, 1); case "coral": k = (1, 0.502, 0.439); default: return light ? Color(red: 0.478, green: 0.302, blue: 0.922) : .white }
+        let d = light ? 0.62 : 1; return Color(red: k.0 * d, green: k.1 * d, blue: k.2 * d)      // darker on white glass, so it can be read
     }
 }

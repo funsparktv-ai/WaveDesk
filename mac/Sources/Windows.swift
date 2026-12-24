@@ -8,10 +8,11 @@ enum Windows {
     private static var main: NSWindow?, editor: NSWindow?; static var page = Page.backgrounds
     enum Page: String, CaseIterable, Identifiable { case backgrounds = "Backgrounds", widgets = "Widgets", layouts = "Layouts", settings = "Settings"; var id: String { rawValue }; var symbol: String { switch self { case .backgrounds: return "photo.on.rectangle"; case .widgets: return "square.grid.2x2"; case .layouts: return "rectangle.3.group"; case .settings: return "gearshape" } } }
     private static func make<V: View>(_ v: V, _ size: CGSize, _ title: String) -> NSWindow {
-        let w = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false); w.isReleasedWhenClosed = false; w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = title; w.appearance = NSAppearance(named: .darkAqua); w.backgroundColor = NSColor(Look.base); w.contentView = NSHostingView(rootView: v); w.setContentSize(size); w.center(); return w
+        let w = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false); w.isReleasedWhenClosed = false; w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = title; w.appearance = NSAppearance(named: .darkAqua); w.backgroundColor = NSColor(Look.base); let h = NSHostingView(rootView: v); h.sizingOptions = []; w.contentView = h; w.setContentSize(size); w.center(); return w
     }
     static func open(_ p: Page) { page = p; main?.close(); main = make(Main(page: p), CGSize(width: 820, height: 580), "WaveDesk"); front(main!) }
-    static func edit(_ id: UUID) { editor?.close(); editor = make(Editor(id: id), CGSize(width: 380, height: 560), "Edit widget"); front(editor!) }
+    static func edit(_ id: UUID) { editor?.close(); editor = make(Editor(id: id), CGSize(width: 380, height: height(id)), "Edit widget"); front(editor!) }
+    private static func height(_ id: UUID) -> CGFloat { guard let i = Store.shared.s.items.first(where: { $0.id == id }) else { return 400 }; let own: [String: CGFloat] = ["clock": 58, "weather": 86, "youtube": 86, "countdown": 100, "quote": 190, "photo": 34]; return 290 + (own[i.type] ?? 0) + (Kind.of(i.type).sizes.count > 1 ? 58 : 0) }
     static func closeEditor() { editor?.close() }
     private static func front(_ w: NSWindow) { NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil) }
     static func say(_ t: String, _ more: String) { if Store.demo { print("message: \(t)"); fflush(stdout); return }; let a = NSAlert(); a.messageText = t; a.informativeText = more; NSApp.activate(ignoringOtherApps: true); a.runModal() }
@@ -36,7 +37,7 @@ struct Main: View {
                 Spacer()
             }.padding(EdgeInsets(top: 48, leading: 12, bottom: 12, trailing: 12)).frame(width: 196).background(Look.well)
             ScrollView { Group { switch page { case .backgrounds: backgrounds; case .widgets: widgets; case .layouts: LayoutsPage(accent: accent); case .settings: SettingsPage(accent: accent) } }.padding(EdgeInsets(top: 44, leading: 28, bottom: 28, trailing: 28)).frame(maxWidth: .infinity, alignment: .leading) }.background(Look.base)
-        }.foregroundStyle(Look.ink).frame(width: 820, height: 580).ignoresSafeArea()
+        }.foregroundStyle(Look.ink).frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
     }
     func title(_ t: String) -> some View { Text(t).font(.system(size: 22, weight: .semibold)).padding(.bottom, 4) }
     var backgrounds: some View {
@@ -113,7 +114,7 @@ struct Editor: View {
                 head("Highlight"); dots(Look.accents, i.accent) { Look.highlight($0, light: false) } pick: { a in Board.shared.change(id) { $0.accent = a } }
                 HStack { Button("Remove") { Board.shared.remove(id); Windows.closeEditor() }; Spacer(); Button("Done") { Windows.closeEditor() }.keyboardShortcut(.defaultAction) }.padding(.top, 10)
             }.padding(EdgeInsets(top: 44, leading: 24, bottom: 24, trailing: 24)).frame(maxWidth: .infinity, alignment: .leading) } }
-        .foregroundStyle(Look.ink).frame(width: 380, height: 560).background(Look.base).ignoresSafeArea()
+        .foregroundStyle(Look.ink).frame(maxWidth: .infinity, maxHeight: .infinity).background(Look.base).ignoresSafeArea()
         .onAppear { guard let i = item else { return }; field = i.type == "weather" ? store.s.city : i.type == "youtube" ? store.s.channel : ""; if let d = Face.day.date(from: i.opt("date")) { day = d }; ready = true }
     }
     func dots(_ all: [String], _ now: String, _ c: @escaping (String) -> Color, pick: @escaping (String) -> Void) -> some View { HStack(spacing: 8) { ForEach(all, id: \.self) { t in Button { pick(t) } label: { Circle().fill(c(t)).overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1)).overlay { if t == "none" { Image(systemName: "nosign").font(.system(size: 13)).foregroundStyle(Look.dim) } }.frame(width: 23, height: 23).padding(3).overlay(Circle().strokeBorder(t == now ? Look.ink : .clear, lineWidth: 2)) }.buttonStyle(.plain).help(t.capitalized).accessibilityLabel(t.capitalized) } } }

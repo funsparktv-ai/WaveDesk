@@ -65,6 +65,7 @@ final class Board {
         if k.sizes.count > 1 { let z = NSMenuItem(title: "Size", action: nil, keyEquivalent: ""), sub = NSMenu(); for s in k.sizes { let a = Act(Board.sizeName(s)) { self.change(id) { $0.size = s } }; a.state = s == i.size ? .on : .off; sub.addItem(a) }; z.submenu = sub; m.addItem(z) }
         m.addItem(.separator()); m.addItem(Act("Remove") { self.remove(id) }); NSMenu.popUpContextMenu(m, with: e, for: t.contentView!)
     }
+    func keyboard(_ id: UUID) { tiles[id]?.makeKeyAndOrderFront(nil) }      // so typing goes to this widget
     static func sizeName(_ s: String) -> String { s == "S" ? "Small" : s == "M" ? "Wide" : s == "V" ? "Tall" : "Large" }
     func glass(_ s: NSScreen) -> [Glass] {
         if hidden || s != screen { return [] }; let f = s.frame

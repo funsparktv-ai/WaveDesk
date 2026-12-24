@@ -16,7 +16,7 @@ final class Engine {
         guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue() else { fatalError("This Mac has no Metal graphics") }
         device = d; queue = q; let text = try! String(contentsOf: Bundle.main.url(forResource: "Scenes", withExtension: "metal")!, encoding: .utf8)
         do { library = try d.makeLibrary(source: text, options: nil) } catch { fatalError("The scenes didn't compile: \(error)") }
-        let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1, height: 1, mipmapped: false); blank = d.makeTexture(descriptor: t)!; CVMetalTextureCacheCreate(nil, nil, d, nil, &cache)
+        let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1, height: 1, mipmapped: false); blank = d.makeTexture(descriptor: t)!; blank.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [40, 30, 28, 255] as [UInt8], bytesPerRow: 4); CVMetalTextureCacheCreate(nil, nil, d, nil, &cache)
     }
     func pipeline(_ scene: String) -> MTLRenderPipelineState {
         if let p = made[scene] { return p }; let d = MTLRenderPipelineDescriptor(); d.vertexFunction = library.makeFunction(name: "corner"); d.fragmentFunction = library.makeFunction(name: "draw_" + scene); d.colorAttachments[0].pixelFormat = .bgra8Unorm
@@ -33,7 +33,12 @@ final class Engine {
             let p = AVQueuePlayer(); p.isMuted = true; p.preventsDisplaySleepDuringVideoPlayback = false; looper = AVPlayerLooper(player: p, templateItem: item); output = out; player = p; p.play(); photoSize = CGSize(width: 1920, height: 1080); return
         }
         guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: want) as CFURL, nil), let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 2880, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary) else { photo = nil; return }
-        photo = try? MTKTextureLoader(device: device).newTexture(cgImage: img, options: [.SRGB: false]); photoSize = CGSize(width: img.width, height: img.height)
+        photo = upload(img); photoSize = CGSize(width: img.width, height: img.height)
+    }
+    private func upload(_ i: CGImage) -> MTLTexture? {      // pictures come in many formats (grey, 16 bit, other orders of colours), so it is drawn into one that is always the same
+        let w = i.width, h = i.height; guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        c.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: w, height: h)); c.interpolationQuality = .none; c.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h)); guard let d = c.data else { return nil }
+        let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false); t.usage = .shaderRead; let x = device.makeTexture(descriptor: t); x?.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: d, bytesPerRow: w * 4); return x
     }
     func film(running: Bool) {      // the newest picture of the video, if there is one
         guard let p = player, let out = output else { return }; if running { if p.rate == 0 { p.play() } } else { if p.rate != 0 { p.pause() }; return }

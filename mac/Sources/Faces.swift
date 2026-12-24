@@ -112,12 +112,14 @@ struct Face: View {
     }
 
     // ---- to do
+    func begin() { if preview { return }; Board.shared.keyboard(item.id); adding = true; DispatchQueue.main.async { typing = true } }
+    func stop() { adding = false; text = "" }
     var todo: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack { Text("To do").font(f(17)).foregroundStyle(acc); Spacer(); let left = store.s.tasks.filter { $0.done.isEmpty }.count; Text(left > 0 ? "\(left) left" : store.s.tasks.isEmpty ? "" : "All done").font(f(13, .regular)).foregroundStyle(soft)
-                Button { adding.toggle(); typing = adding } label: { Image(systemName: "plus").font(.system(size: 13, weight: .semibold)).frame(width: 24, height: 24).background(Circle().fill(ink.opacity(0.16))) }.buttonStyle(.plain).help("Add a task").accessibilityLabel("Add a task") }.frame(height: 26).padding(.bottom, 5)
-            if adding { TextField("", text: $text, prompt: Text("Type a task and press Return").foregroundStyle(ink.opacity(0.55))).textFieldStyle(.plain).font(f(14, .regular)).focused($typing).frame(height: 30).onSubmit { let t = text.trimmingCharacters(in: .whitespaces); if t.isEmpty { adding = false } else { store.s.tasks.append(Task1(text: String(t.prefix(200)))); text = ""; typing = true } }.onExitCommand { adding = false; text = "" } }
-            if store.s.tasks.isEmpty && !adding { Button { adding = true; typing = true } label: { Text("Nothing to do. Click to add a task").font(f(13, .regular)).foregroundStyle(soft).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()) }.buttonStyle(.plain) }
+                Button { adding ? stop() : begin() } label: { Image(systemName: "plus").font(.system(size: 13, weight: .semibold)).frame(width: 24, height: 24).background(Circle().fill(ink.opacity(0.16))) }.buttonStyle(.plain).help("Add a task").accessibilityLabel("Add a task") }.frame(height: 26).padding(.bottom, 5)
+            if adding { TextField("", text: $text, prompt: Text("Type a task and press Return").foregroundStyle(ink.opacity(0.7))).textFieldStyle(.plain).font(f(14, .regular)).focused($typing).frame(height: 30).onAppear { typing = true }.onSubmit { let t = text.trimmingCharacters(in: .whitespaces); if t.isEmpty { adding = false } else { store.s.tasks.append(Task1(text: String(t.prefix(200)))); text = ""; typing = true } }.onExitCommand { adding = false; text = "" } }
+            if store.s.tasks.isEmpty && !adding { Button { begin() } label: { Text("Nothing to do. Click to add a task").font(f(13, .regular)).foregroundStyle(soft).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()) }.buttonStyle(.plain) }
             else { ScrollView(showsIndicators: false) { VStack(alignment: .leading, spacing: 0) { ForEach(store.s.tasks) { t in
                 Button { if let i = store.s.tasks.firstIndex(where: { $0.id == t.id }) { store.s.tasks[i].done = t.done.isEmpty ? Store.today : "" } } label: { HStack(spacing: 9) { Image(systemName: t.done.isEmpty ? "circle" : "checkmark.circle.fill").font(.system(size: 16)).foregroundStyle(t.done.isEmpty ? ink.opacity(0.8) : acc); Text(t.text).font(f(14, .regular)).strikethrough(!t.done.isEmpty).foregroundStyle(ink.opacity(t.done.isEmpty ? 1 : 0.55)).lineLimit(1); Spacer(minLength: 0) }.frame(height: 31).contentShape(Rectangle()) }.buttonStyle(.plain).contextMenu { Button("Delete this task") { store.s.tasks.removeAll { $0.id == t.id } } }
             } } } }
