@@ -1,0 +1,25 @@
+// Test help. Started with --demo, WaveDesk uses sample data, saves nothing, and does what the lines in --do <file> say.
+import AppKit
+
+enum Checks {
+    private static var path = "", done = 0, timer: Timer?
+    static func start() { guard Store.demo, let i = CommandLine.arguments.firstIndex(of: "--do"), i + 1 < CommandLine.arguments.count else { return }; path = CommandLine.arguments[i + 1]; let t = Timer(timeInterval: 0.1, repeats: true) { _ in read() }; RunLoop.main.add(t, forMode: .common); timer = t }
+    private static func read() { let l = ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init); while done < l.count { let p = l[done].split(separator: " ").map(String.init); done += 1; run(p) } }
+    private static func out(_ s: String) { print(s); fflush(stdout) }
+    private static func run(_ p: [String]) {
+        let s = Store.shared; switch p[0] {
+        case "background": s.s.background = p[1]
+        case "open": Windows.open(Windows.Page(rawValue: p[1])!)
+        case "edit": if let i = s.s.items.first(where: { $0.type == p[1] }) { Windows.edit(i.id) }
+        case "close": NSApp.windows.filter { $0.styleMask.contains(.titled) }.forEach { $0.close() }; NSApp.deactivate()
+        case "tint": Board.shared.change(s.s.items[Int(p[1])!].id) { $0.tint = p[2] }
+        case "add": Board.shared.add(p[1])
+        case "remove": if let i = s.s.items.first(where: { $0.type == p[1] }) { Board.shared.remove(i.id) }
+        case "size": if let i = s.s.items.first(where: { $0.type == p[1] }) { Board.shared.change(i.id) { $0.size = p[2] } }
+        case "opt": if let i = s.s.items.first(where: { $0.type == p[1] }) { Board.shared.change(i.id) { $0.opts[p[2]] = p[3...].joined(separator: " ") } }
+        case "music": s.s.music = p[1] == "on"
+        case "state": let w = App.me.walls[0]; out("state \(p.count > 1 ? p[1] : "") frames \(w.frames) resting \(App.me.resting) music \(String(format: "%.1f", Tune.shared.time)) playing \(Tune.shared.playing) tasks \(s.s.tasks.map { $0.text + ($0.done.isEmpty ? "" : "*") }) widgets \(Board.shared.frames.map { "\($0.0) \(Int($0.1.minX)),\(Int($0.1.minY)) \(Int($0.1.width))x\(Int($0.1.height))" }.sorted())")
+        default: out("unknown \(p[0])")
+        }
+    }
+}

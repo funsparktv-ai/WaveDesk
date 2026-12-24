@@ -1,9 +1,34 @@
 #!/bin/bash
-# Runs the real app on this Mac, photographs the desktop and measures it. bash mac/test.sh <folder>
-to=${1:-shots}; mkdir -p "$to"; bin=mac/build/WaveDesk.app/Contents/MacOS/WaveDesk
-$bin --demo > "$to/app.log" 2>&1 & id=$!; sleep 8
-kill -0 $id || { echo "WaveDesk stopped"; cat "$to/app.log"; exit 1; }
-screencapture -x "$to/desktop.png"; sleep 2; screencapture -x "$to/desktop2.png"
-a=$(shasum < "$to/desktop.png"); b=$(shasum < "$to/desktop2.png"); [ "$a" != "$b" ] && echo "The desktop moves" || echo "WARNING: the desktop looks frozen"
-echo "Processor and memory over 5 seconds:"; top -l 2 -s 5 -pid $id -stats pid,cpu,mem | tail -1
-kill $id; wait $id 2>/dev/null; cat "$to/app.log"; exit 0
+# Runs the real app on this Mac with sample data, uses it like a person would, photographs it and measures it. bash mac/test.sh <folder>
+to=${1:-shots}; mkdir -p "$to"; bin=mac/build/WaveDesk.app/Contents/MacOS/WaveDesk; do=$(mktemp); log="$to/app.log"; bad=0
+swiftc -O mac/tests/hand.swift -o mac/build/hand & hand=$!
+# the runner's own windows would cover the desktop
+osascript -e 'tell application "System Events" to set visible of every process whose visible is true and name is not "Finder" to false' 2>/dev/null
+$bin --demo --do "$do" > "$log" 2>&1 & id=$!; wait $hand; sleep 5
+say() { echo "$@" >> "$do"; }
+state() { say state "$1"; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 0.2; l=$(grep "^state $1 " "$log"); [ -n "$l" ] && { echo "$l"; return; }; done; echo "state $1 none"; }
+num() { sed -E "s/.* $1 (-?[0-9]+).*/\1/"; }
+check() { if [ "$2" = 1 ]; then echo "OK $1"; else echo "FAIL $1"; bad=1; fi; }
+at() { grep -oE "$2 [0-9]+,[0-9]+ [0-9]+x[0-9]+" <<< "$1" | head -1 | sed -E 's/^[a-z]+ ([0-9]+),([0-9]+) ([0-9]+)x([0-9]+)/\1 \2 \3 \4/'; }
+kill -0 $id 2>/dev/null || { echo "WaveDesk stopped"; cat "$log"; exit 1; }
+high=$(osascript -e 'tell application "Finder" to get bounds of window of desktop' | awk -F, '{print $4+0}'); echo "measure screen height $high"
+s=$(state start); echo "$s"; screencapture -x "$to/1-lofi.png"
+a=$(num frames <<< "$s"); sleep 4; s=$(state later); b=$(num frames <<< "$s"); echo "measure pictures a second: $(( (b - a) / 4 ))"; check "the background moves" $(( b - a > 60 ))
+# processor time, from two readings of the total
+c1=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); sleep 8; c2=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); echo "measure processor while moving: $(( (c2 - c1) / 8 ))% of one core"
+echo "measure memory: $(footprint -p $id 2>/dev/null | grep -m1 -i 'Footprint:' | tr -s ' ')"
+# tick a task, then drag the clock to a free place
+read x y w h <<< "$(at "$s" todo)"; mac/build/hand click $(( x + 30 )) $(( high - y - h + 58 )); sleep 1; t=$(state ticked); check "a click ticks a task" $([[ "$t" == *"Water the plants*"* ]] && echo 1 || echo 0)
+read x y w h <<< "$(at "$s" clock)"; mac/build/hand drag $(( x + 80 )) $(( high - y - 80 )) $(( x + 80 )) $(( high - y - 80 + 530 )); sleep 1; t=$(state dragged); read x2 y2 w2 h2 <<< "$(at "$t" clock)"; echo "measure clock from $x,$y to $x2,$y2"; check "dragging moves a widget and it snaps" $(( (y - y2) % 174 == 0 && y != y2 ))
+# typing a new task
+read x y w h <<< "$(at "$s" todo)"; mac/build/hand click $(( x + w - 25 )) $(( high - y - h + 24 )); sleep 0.7; mac/build/hand type "Buy milk"; mac/build/hand return; sleep 1; t=$(state typed); check "typing adds a task" $([[ "$t" == *"Buy milk"* ]] && echo 1 || echo 0); screencapture -x "$to/2-typed.png"
+read x y w h <<< "$(at "$s" weather)"; mac/build/hand right $(( x + 60 )) $(( high - y - 60 )); sleep 1; screencapture -x "$to/3-menu.png"; mac/build/hand click 5 $(( high - 5 )); sleep 0.5
+i=4; for b in waves anime gaming chill plain wallpaper; do say background $b; sleep 1.6; screencapture -x "$to/$i-$b.png"; i=$((i+1)); done
+say background lofi; say size weather L; say tint 0 dark; say tint 1 white; say tint 3 purple; say tint 4 orange; say remove system; say add quote; say opt quote text "Do one thing well"; say add photo; say add youtube; sleep 1.6; screencapture -x "$to/$i-tints.png"
+for p in Backgrounds Widgets Layouts Settings; do say open $p; sleep 1.5; screencapture -x "$to/w-$p.png"; done
+for p in weather countdown clock; do say edit $p; sleep 1.2; screencapture -x "$to/e-$p.png"; done; say close
+say music on; sleep 2; s=$(state song); echo "$s" | cut -c1-90; check "the song plays" $([[ "$s" == *"playing true"* ]] && echo 1 || echo 0); say music off
+mac/build/hand cover & cover=$!; sleep 3; a=$(state cover1 | num frames); sleep 3; b=$(state cover2 | num frames); check "it rests while a window covers the desktop" $(( b == a ))
+c1=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); sleep 6; c2=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); awk "BEGIN{printf \"measure processor while resting: %.1f%% of one core\n\", ($c2-$c1)/6}"
+kill $cover; sleep 2; c=$(state uncover | num frames); check "it moves again afterwards" $(( c > b ))
+kill -0 $id 2>/dev/null; check "it is still running" $(( $? == 0 )); kill $id; wait $id 2>/dev/null; grep -v "^state" "$log" | head -20; exit $bad

@@ -14,6 +14,7 @@ jobs:
       - run: bash mac/build.sh
       - run: mkdir -p shots && mac/build/WaveDesk.app/Contents/MacOS/WaveDesk --pictures shots
       - run: bash mac/test.sh shots
+        timeout-minutes: 6
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: shots }

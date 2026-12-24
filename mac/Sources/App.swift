@@ -14,9 +14,10 @@ final class App: NSObject, NSApplicationDelegate {
         w.addObserver(self, selector: #selector(look), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil); w.addObserver(self, selector: #selector(look), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         let t = Timer(timeInterval: 0.5, target: self, selector: #selector(look), userInfo: nil, repeats: true); t.tolerance = 0.2; RunLoop.main.add(t, forMode: .common); watch = t; look()
     }
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows f: Bool) -> Bool { Windows.open(.backgrounds); return false }
     func applicationWillTerminate(_ n: Notification) { Store.shared.save() }
-    @objc func sleeps() { asleep = true; look() }
-    @objc func wakes() { asleep = false; look() }
+    @objc func sleeps() { asleep = true; look(); Tune.shared.sync() }
+    @objc func wakes() { asleep = false; look(); Tune.shared.sync() }
     @objc func screens() {
         walls.forEach { $0.close() }; walls = NSScreen.screens.map { Wall($0) }; link?.invalidate(); link = nil
         guard let v = walls.first?.window.contentView else { return }; let l = v.displayLink(target: self, selector: #selector(step(_:))); l.add(to: .main, forMode: .common); link = l; rate(); placed()
@@ -30,8 +31,20 @@ final class App: NSObject, NSApplicationDelegate {
     @objc func step(_ l: CADisplayLink) {
         let now = CACurrentMediaTime(), gap = low ? 0.05 : 1.0 / 30; if now < due - 0.004 { return }; due = max(due + gap, now + gap * 0.5)
         let s = Store.shared.s; if s.background == "video" { Engine.shared.film(running: true) }
-        for w in walls { w.draw(s, moving: true) }
+        for w in walls { w.glass = Board.shared.glass(w.screen); w.draw(s, moving: true) }
     }
-    func started() {}
-    func placed() {}
+    private var bar: Bar?, second: Timer?
+    func started() {
+        bar = Bar(); Store.shared.changed.append { Board.shared.tidy(); Tune.shared.sync() }; Tune.shared.sync()
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in if self?.resting == false { Live.shared.tick(Store.shared.s) } }; t.tolerance = 0.05; RunLoop.main.add(t, forMode: .common); second = t; Live.shared.tick(Store.shared.s)
+        if !Store.shared.s.welcomed { Store.shared.s.welcomed = true; Windows.open(.backgrounds) }
+        if !Store.demo && Store.shared.s.lookForUpdates && Date().timeIntervalSince1970 - Store.shared.s.looked > 86400 { Store.shared.s.looked = Date().timeIntervalSince1970; News.look(false) }
+        Checks.start()
+    }
+    func placed() { Board.shared.tidy() }
+    // the menu shortcuts people expect in text fields need a main menu, even though it isn't shown
+    func applicationWillFinishLaunching(_ n: Notification) {
+        let m = NSMenu(), e = NSMenuItem(), s = NSMenu(title: "Edit"), a = NSMenuItem(), q = NSMenu(); q.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"); a.submenu = q; m.addItem(a)
+        for (t, f, k) in [("Undo", "undo:", "z"), ("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] { s.addItem(withTitle: t, action: Selector((f)), keyEquivalent: k) }; e.submenu = s; m.addItem(e); NSApp.mainMenu = m
+    }
 }

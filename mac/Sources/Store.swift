@@ -63,7 +63,7 @@ final class Store: ObservableObject {
     static var today: String { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date()) }
     func newDay() { let t = Store.today; if s.tasks.contains(where: { !$0.done.isEmpty && $0.done != t }) { s.tasks.removeAll { !$0.done.isEmpty && $0.done != t } } }
 
-    static let starting = [Item(type: "clock"), Item(type: "calendar", col: 1, accent: "pink"), Item(type: "weather", size: "M", row: 1, accent: "yellow"), Item(type: "system", size: "M", row: 2), Item(type: "countdown", size: "M", col: 90), Item(type: "music", size: "M", col: 90, row: 1), Item(type: "todo", size: "M", col: 90, row: 2)]
+    static let starting = [Item(type: "clock"), Item(type: "calendar", col: 1, accent: "pink"), Item(type: "weather", size: "M", row: 1, accent: "yellow"), Item(type: "system", size: "M", row: 2), Item(type: "countdown", size: "M", col: 2), Item(type: "music", size: "M", col: 2, row: 1), Item(type: "todo", size: "M", col: 2, row: 2)]
     static func sample() -> Saved {
         var v = Saved(); v.welcomed = true; v.background = "lofi"; v.items = starting; v.items[4].opts = ["title": "Exams", "date": "2027-02-05"]; v.city = "Kyoto"; v.cityName = "Kyoto"
         v.tasks = [Task1(text: "Water the plants"), Task1(text: "Finish chapter 4"), Task1(text: "Call Mia back", done: today)]; return v
