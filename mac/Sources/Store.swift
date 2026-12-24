@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 struct Item: Codable, Identifiable, Equatable {      // one widget on the desktop
-    var id = UUID(), type: String, size = "S", col = 0, row = 0, tint = "glass", accent = "white", opts: [String: String] = [:]
+    var id = UUID(); var type: String; var size = "S"; var col = 0; var row = 0; var tint = "glass"; var accent = "white"; var opts: [String: String] = [:]
     static let unit: CGFloat = 160, gap: CGFloat = 14, step: CGFloat = 174
     var cols: Int { size == "S" || size == "V" ? 1 : 2 }
     var rows: Int { size == "L" || size == "V" ? 2 : 1 }
@@ -11,8 +11,8 @@ struct Item: Codable, Identifiable, Equatable {      // one widget on the deskto
     var height: CGFloat { CGFloat(rows) * Self.step - Self.gap }
     func opt(_ k: String, _ d: String = "") -> String { let v = opts[k] ?? ""; return v.isEmpty ? d : v }
 }
-struct Task1: Codable, Identifiable, Equatable { var id = UUID(), text: String, done = "" }      // done holds the day it was ticked
-struct Layout: Codable, Identifiable, Equatable { var id = UUID(), name: String, items: [Item] }
+struct Task1: Codable, Identifiable, Equatable { var id = UUID(); var text: String; var done = "" }      // done holds the day it was ticked
+struct Layout: Codable, Identifiable, Equatable { var id = UUID(); var name: String; var items: [Item] }
 
 struct Saved: Codable {
     var background = "waves", picture = "", video = "", music = false, volume = 0.5, theme = "auto", speed = 1.0
