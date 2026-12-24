@@ -106,7 +106,7 @@ final class Live: ObservableObject {
     static func ago(_ d: Date) -> String { let m = Int(-d.timeIntervalSinceNow / 60); return m < 60 ? "\(max(0, m)) min ago" : m < 1440 ? "\(m / 60) h ago" : m < 2880 ? "yesterday" : "\(m / 1440) days ago" }
 
     private func demo() {
-        cpu = 0.18; memory = 0.46; battery = 0.86; plugged = false; disk = 0.39; past = (0..<60).map { 0.16 + 0.10 * sin(Double($0) * 0.35) + 0.07 * sin(Double($0) * 0.9) }
+        cpu = 0.18; memory = 0.46; battery = 0.86; plugged = false; disk = 0.39; for i in 0..<60 { let x = Double(i), a: Double = 0.10 * sin(x * 0.35), b: Double = 0.07 * sin(x * 0.9); past[i] = 0.16 + a + b }
         let c = Calendar.current, h = c.date(bySetting: .minute, value: 0, of: now) ?? now, t = [14.0, 14, 13, 12, 12, 11, 11], k = [2, 2, 3, 61, 61, 3, 0]
         var hs: [Slot] = [], ds: [Slot] = []; for i in 0..<7 { hs.append(Slot(at: h.addingTimeInterval(Double(i) * 3600), temp: t[i], code: k[i], day: i < 4)) }
         for i in 0..<6 { ds.append(Slot(at: now.addingTimeInterval(Double(i) * 86400), temp: 17 - Double(i % 3), low: 9 - Double(i % 2), code: k[i])) }
