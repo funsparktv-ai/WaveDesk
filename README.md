@@ -1,6 +1,6 @@
 # WaveDesk
 
-A small, light desktop for Windows 11: moving backgrounds with their own music, glass widgets, and a glass dock with folders that open when you hover over them.
+A small, light desktop for Windows 10 and 11: moving backgrounds with their own music, glass widgets, and a glass dock with folders that open when you hover over them.
 
 ![WaveDesk](docs/screenshot.jpg)
 
@@ -34,7 +34,7 @@ The [setup guide](SETUP.md) covers the first start, updating, removing it, and w
 - **Automatic sorting.** Newly installed apps get a shortcut in the folder that fits (Games, Code, Create, Social, Media, or Tools when unsure). It also repairs shortcuts that break when an app's update moves it.
 - **Livelier sky.** With Waves: aurora, shooting stars, and waves that shift slightly with the mouse.
 - **Its own right-click menu.** Right-click the empty desktop to change the background, music, widgets or layout. Hold Shift, or choose "Windows menu", for the normal one.
-- **Clear taskbar.** A slider in Settings, off at first. Windows 11 has no setting for this, so WaveDesk loads a small piece (`native/taskbar.dll`) into Windows Explorer. It only changes the taskbar's background, and puts it back when WaveDesk closes. Some antivirus programs may ask about it, and a big Windows update could stop it working.
+- **Clear taskbar.** A slider in Settings, off at first. Windows has no setting for this. On Windows 11 WaveDesk loads a small piece (`native/taskbar.dll`) into Windows Explorer. On Windows 10 it asks Windows directly instead, and loads nothing. It only changes the taskbar's background, and puts it back when WaveDesk closes. Some antivirus programs may ask about it, and a big Windows update could stop it working.
 - **Dock extras.** Dots for open apps, a right-click menu, and dragging files or shortcuts onto a folder.
 - **System details.** Click the system widget to see what is using the most memory.
 - **Updates.** A window tells you when there is a new version, then downloads it from GitHub, checks its fingerprint and installs it with one click. You can turn it off in Settings.

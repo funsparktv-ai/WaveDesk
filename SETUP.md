@@ -1,6 +1,6 @@
 # Set up WaveDesk
 
-For Windows 11
+For Windows 10 and 11
 
 **In short:** download `WaveDesk-Setup.exe`, run it, choose a background. No account and no administrator password needed.
 

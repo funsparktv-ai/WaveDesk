@@ -72,7 +72,7 @@ static class DeskMenu {
     public static void Windows(Point p) { until = Environment.TickCount + 700; SetCursorPos(p.X, p.Y); mouse_event(8, 0, 0, 0, IntPtr.Zero); mouse_event(16, 0, 0, 0, IntPtr.Zero); }      // the normal menu, at the same place
 }
 
-// A clear taskbar with bright icons. Windows 11 has no setting for it, so native/taskbar.dll is loaded into Explorer through XAML Diagnostics, Windows' own door for tools.
+// A clear taskbar with bright icons. Windows has no setting for it. On Windows 11 native/taskbar.dll is loaded into Explorer through XAML Diagnostics, Windows' own door for tools. On Windows 10 see Older.
 static class Taskbar {
     static readonly Guid Id = new Guid("5b1f6a0e-3c74-4e0b-9d52-7a1e660fd242"); [DllImport("Windows.UI.Xaml.dll", CharSet = CharSet.Unicode)] static extern int InitializeXamlDiagnosticsEx(string end, uint pid, string x, string dll, Guid c, string init);
     static IntPtr bar; static int tries; static volatile bool busy; static DateTime again; static int sent = -1; static IntPtr heard; public static bool Broken { get { return tries >= 3; } }

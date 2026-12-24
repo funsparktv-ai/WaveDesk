@@ -55,7 +55,7 @@ def page(title, about, scene, body):
 
 BAR = '<header class="wrap"><a class="name" href="index.html">WaveDesk</a><a href="setup.html">Set up</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></header>'
 
-for name, title, about, scene in (("setup", "Set up WaveDesk", "How to install WaveDesk, or run it from a folder, on Windows 11.", "chill"), ("privacy", "Privacy policy", "What WaveDesk keeps on your PC, and the few things it sends.", "waves"), ("terms", "Terms of use", "What you can and can't do with WaveDesk.", "lofi")):
+for name, title, about, scene in (("setup", "Set up WaveDesk", "How to install WaveDesk, or run it from a folder, on Windows 10 and 11.", "chill"), ("privacy", "Privacy policy", "What WaveDesk keeps on your PC, and the few things it sends.", "waves"), ("terms", "Terms of use", "What you can and can't do with WaveDesk.", "lofi")):
     body = f'<div class="page"><div class="scenes"><img class="on" src="img/{scene}.webp" alt=""></div>\n{BAR}\n<main class="window doc">{art(scene)}\n{convert(open(name.upper() + ".md", encoding="utf-8").read())}\n</main></div>\n<script type="module">import {{ live }} from "./scenes.js"; live(document.querySelector(".scenes"), "{scene}")</script>'
     open(f"docs/{name}.html", "w", encoding="utf-8", newline="\n").write(page("Set up WaveDesk" if name == "setup" else f"{title} - WaveDesk", about, scene, body))
 
@@ -67,7 +67,7 @@ home = f'''<div class="hero"><div class="scenes">{back}</div>
 <div class="text"><h1>Give your Windows desktop a place to be</h1>
 <p>Moving scenes with their own music, glass widgets, and a dock that opens your folders when you point at them</p>
 <div class="get"><a class="main" href="{REPO}/releases/latest/download/WaveDesk-Setup.exe">Download setup</a><a href="{REPO}/releases/latest/download/WaveDesk-Standalone.zip">Standalone zip</a></div>
-<p class="soon">Free, for Windows 11. New here? Read the <a href="setup.html">setup guide</a></p></div>
+<p class="soon">Free, for Windows 10 and 11. New here? Read the <a href="setup.html">setup guide</a></p></div>
 <section class="window picker" aria-label="Try a scene">{art("anime")}
 <h2>Pick a background</h2>
 <div class="tiles">
@@ -98,6 +98,6 @@ document.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () =
   right.classList.toggle('moon', s === 'chill' || s === 'gaming')
 }}))
 </script>'''
-open("docs/index.html", "w", encoding="utf-8", newline="\n").write(page("WaveDesk, moving scenes and widgets for Windows 11", "Moving scenes with their own music, glass widgets and a dock for Windows 11.", "anime", home))
+open("docs/index.html", "w", encoding="utf-8", newline="\n").write(page("WaveDesk, moving scenes and widgets for Windows 10 and 11", "Moving scenes with their own music, glass widgets and a dock for Windows 10 and 11.", "anime", home))
 web.write()
 print("Built docs/index.html, docs/setup.html, docs/privacy.html and docs/terms.html")

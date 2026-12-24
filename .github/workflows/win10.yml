@@ -17,3 +17,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: shots }
+  setup:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: .\build.cmd && setup\make.cmd
+        shell: cmd
+      - shell: powershell
+        run: |
+          $to = "$env:LOCALAPPDATA\Programs\WaveDesk"; $p = Start-Process dist\WaveDesk-Setup.exe '/silent' -PassThru; if (-not $p.WaitForExit(60000)) { 'FAIL the installer finishes'; exit 1 }; sleep 6
+          $bad = 0; function Check($n, $ok) { if ($ok) { "OK $n" } else { "FAIL $n"; $script:bad = 1 } }
+          "measure installer code $($p.ExitCode)"; Check 'the installer puts WaveDesk in place' (Test-Path "$to\WaveDesk.exe"); Check 'it starts by itself' (@(Get-Process WaveDesk -ErrorAction SilentlyContinue).Count -eq 1); Check 'it is in the Start menu' (@(gci "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter WaveDesk*.lnk).Count -ge 1)
+          md shots -Force | Out-Null; Add-Type -AssemblyName System.Windows.Forms, System.Drawing; sleep 4; $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd\shots\first-start.png")
+          if (Test-Path "$to\log.txt") { 'log:'; Get-Content "$to\log.txt" -TotalCount 20 }; exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: setup-shots, path: shots }
