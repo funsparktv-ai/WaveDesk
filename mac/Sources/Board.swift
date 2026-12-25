@@ -56,7 +56,7 @@ final class Board {
     private func keep() { let s = Store.shared; s.s.items = s.s.items.map { shown[$0.id] ?? $0 } }
     func add(_ type: String) { let k = Kind.of(type), all = Array(shown.values); if all.count >= 16 { Windows.say("That's the most widgets WaveDesk can show", "Remove one first."); return }; guard let n = free(Item(type: type, size: k.start), all) ?? free(Item(type: type, size: k.sizes[0]), all) else { Windows.say("No room for this widget", "Remove or move one first."); return }; Store.shared.s.items.append(n) }
     func change(_ id: UUID, _ f: (inout Item) -> Void) {
-        guard let k = Store.shared.s.items.firstIndex(where: { $0.id == id }) else { return }; var n = shown[id] ?? Store.shared.s.items[k]; let was = n; f(&n)
+        guard let k = Store.shared.s.items.firstIndex(where: { $0.id == id }) else { return }; var n = Store.shared.s.items[k]; if let s = shown[id] { n.col = s.col; n.row = s.row }; let was = n; f(&n)      // what is saved is newest, where it sits on this screen is in shown
         if n.size != was.size { let others = shown.values.filter { $0.id != id }; guard let m = free(n, Array(others)) else { Windows.say("No room for that size", "Move or remove a widget first."); return }; n = m }; Store.shared.s.items[k] = n
     }
     func remove(_ id: UUID) { Store.shared.s.items.removeAll { $0.id == id } }

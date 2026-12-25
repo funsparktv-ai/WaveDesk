@@ -12,7 +12,7 @@ enum Windows {
     }
     static func open(_ p: Page) { page = p; main?.close(); main = make(Main(page: p), CGSize(width: 820, height: 580), "WaveDesk"); front(main!) }
     static func edit(_ id: UUID) { editor?.close(); editor = make(Editor(id: id), CGSize(width: 380, height: height(id)), "Edit widget"); front(editor!) }
-    private static func height(_ id: UUID) -> CGFloat { guard let i = Store.shared.s.items.first(where: { $0.id == id }) else { return 400 }; let own: [String: CGFloat] = ["clock": 58, "weather": 86, "youtube": 86, "countdown": 100, "quote": 190, "photo": 34, "system": 158 + (i.size == "S" ? 0 : 58) + (Live.shared.cards.count > 1 ? 58 : 0)]; return 290 + (own[i.type] ?? 0) + (Kind.of(i.type).sizes.count > 1 ? 58 : 0) }
+    private static func height(_ id: UUID) -> CGFloat { guard let i = Store.shared.s.items.first(where: { $0.id == id }) else { return 400 }; let own: [String: CGFloat] = ["clock": 58, "weather": 86, "youtube": 86, "countdown": 100, "quote": 190, "photo": 34, "system": 122 + (i.size == "S" ? 0 : 58) + (Live.shared.cards.count > 1 ? 58 : 0)]; return 290 + (own[i.type] ?? 0) + (Kind.of(i.type).sizes.count > 1 ? 58 : 0) }
     static func closeEditor() { editor?.close() }
     private static func front(_ w: NSWindow) { NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil) }
     static func say(_ t: String, _ more: String) { if Store.demo { print("message: \(t)"); fflush(stdout); return }; let a = NSAlert(); a.messageText = t; a.informativeText = more; NSApp.activate(ignoringOtherApps: true); a.runModal() }
