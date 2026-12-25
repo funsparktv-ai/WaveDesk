@@ -142,7 +142,7 @@ abstract class GlassWindow : NativeWindow {
     protected void Head(Graphics g, string title) {
         using (Font f = Look.Title(20)) using (Brush b = new SolidBrush(Look.Ink)) g.DrawString(title, f, b, 20, 17); Rectangle x = new Rectangle(W - 44, 16, 28, 28); float hx = Hot(x); if (hx > 0.01f) Fill(g, x, 8, Color.FromArgb((int)(255 * hx), Look.Lit)); Glyph(g, "\uE711", x, 11, Over(x) ? 255 : 180); Click(x, delegate { Hide(); });
     }
-    protected void Step(Graphics g, int n) { TextIn(g, "Step " + n + " of 3", new RectangleF(W - 240, 17, 104, 26), 13, false, 180, StringAlignment.Far); }
+    protected void Step(Graphics g, int n) { TextIn(g, "Step " + n + " of 4", new RectangleF(W - 240, 17, 104, 26), 13, false, 180, StringAlignment.Far); }
     protected void Switch(Graphics g, float x, float y, bool on) { float k = Glide("s" + (int)x + "." + (int)y, on ? 1 : 0), wide = 14 + 5 * 4 * k * (1 - k); RectangleF t = new RectangleF(x, y, 36, 20); Fill(g, t, 10, Mix(Look.Track, Accent, k)); Fill(g, new RectangleF(t.X + 3 + 16 * k - (wide - 14) / 2, t.Y + 3, wide, 14), 7, Mix(Look.Dim, Look.Dark, k)); }      // the knob stretches a little on its way
     protected void Toggle(Graphics g, int x, int y, int w, string label, bool on, Action<bool> set) {
         Rectangle all = new Rectangle(x, y, w, 36); float ha = Hot(all); if (ha > 0.01f) Fill(g, all, 8, Color.FromArgb((int)(12 * ha), 255, 255, 255)); TextIn(g, label, new RectangleF(x + 8, y, w - 60, 36), 14, false, 255, StringAlignment.Near); Switch(g, x + w - 44, y + 8, on); Click(all, delegate { set(!on); Redraw(); });
@@ -158,6 +158,18 @@ abstract class GlassWindow : NativeWindow {
     protected void Mark(Graphics g, string s, RectangleF r, float px, Color c) { using (Font f = Faces.Face("Segoe Fluent Icons", "Segoe MDL2 Assets", px)) using (Brush b = new SolidBrush(c)) using (StringFormat sf = new StringFormat()) { sf.Alignment = sf.LineAlignment = StringAlignment.Center; g.DrawString(s, f, b, r, sf); } }
     protected void Check(Graphics g, float x, float y, bool on, bool over, bool round) { RectangleF r = new RectangleF(x, y, 18, 18); float q = round ? 9 : 5; float k = Glide("k" + (int)x + "." + (int)y, on ? 1 : 0); if (on || k > 0.05f) { if (k < 0.98f) { Fill(g, r, q, Look.Well); Edge(g, r, q, Look.Track, 1.4f); } float z = 9 * Motion.Pop(k); if (z > 0.6f) Fill(g, new RectangleF(x + 9 - z, y + 9 - z, z * 2, z * 2), q, Accent); if (k > 0.4f) Mark(g, "\uE73E", r, 11 * k, Look.Dark); } else { Fill(g, r, q, over ? Look.Lit : Look.Well); Edge(g, r, q, Look.Track, 1.4f); } }
     protected void Rule(Graphics g, int x, int y, int w) { using (Pen p = new Pen(Look.Line)) g.DrawLine(p, x, y, x + w, y); }
+    // a small picture of where widgets sit on this screen, each with its own sign
+    protected void Mini(Graphics g, RectangleF r, List<Widget> all, int cols, int rows) {
+        int low = 1; foreach (Widget x in all) low = Math.Max(low, x.Row + x.CH); rows = Math.Max(Math.Min(3, rows), Math.Min(rows, low)); float u = Math.Min(r.Width / cols, r.Height / rows), x0 = r.X + (r.Width - u * cols) / 2, y0 = r.Y + (r.Height - u * rows) / 2;
+        if (all.Count == 0) { Glyph(g, "\uE710", r, 20, 180); return; }
+        foreach (Widget x in all) { float[] c4 = Widget.TintOf(x.Tint); bool own = c4[3] > 0 && x.Tint != "dark"; Color c = own ? Color.FromArgb(235, (int)(c4[0] * 255), (int)(c4[1] * 255), (int)(c4[2] * 255)) : Color.FromArgb(x.Tint == "none" ? 34 : 62, 255, 255, 255);
+            RectangleF q = new RectangleF(x0 + x.Col * u, y0 + x.Row * u, x.CW * u - 2, x.CH * u - 2); Fill(g, q, Math.Min(5, u * 0.24f), c); if (u >= 11) Glyph(g, x.Info.Glyph, q, Math.Min(16, u * (x.CH == 2 ? 0.8f : 0.58f)), own ? 255 : 225); }
+    }
+    protected void SetTiles(Graphics g, int x, int y, int w, int h, int gap, int across, Action picked) {
+        for (int i = 0; i < Sets.All.Length; i++) { Sets.Set s = Sets.All[i]; Rectangle r = new Rectangle(x + i % across * (w + gap), y + i / across * (h + gap), w, h); bool on = Program.Desk.Showing(s); Fill(g, r, 10, on ? Look.Lit : Mix(Look.Raised, Look.Lit, Hot(r))); Edge(g, r, 10, on ? Accent : Look.Line, on ? 1.5f : 1);
+            Mini(g, new RectangleF(r.X + 10, r.Y + 10, r.Width - 20, r.Height - 62), Wall.Plan(s, 6, 3), 6, 3); TextIn(g, s.Name, new RectangleF(r.X + 6, r.Bottom - 48, r.Width - 12, 22), 14, true, 255, StringAlignment.Center); TextIn(g, s.About, new RectangleF(r.X + 4, r.Bottom - 27, r.Width - 8, 20), 12, false, 180, StringAlignment.Center);
+            Click(r, delegate { Program.Desk.Use(s); if (picked != null) picked(); Redraw(); }); }
+    }
     protected void Quiet(Graphics g, Rectangle r, string s, Action hit) { float h = Hot(r); if (h > 0.01f) Fill(g, r, 8, Color.FromArgb((int)(16 * h), 255, 255, 255)); Say(g, s, r, 13.5f, false, Mix(Look.Dim, Look.Ink, h), StringAlignment.Center); Click(r, delegate { hit(); }); }
     protected void Slide(Rectangle r, Action<Point> set) { Zone z = new Zone(); z.R = r; z.Slide = true; z.Hit = set; zones.Add(z); }
     protected void Button(Graphics g, Rectangle r, string s, bool main, Action hit) {

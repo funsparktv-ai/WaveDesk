@@ -29,3 +29,5 @@ DockBench.exe
 bench-dock.png
 tests/bench.cmd
 bench-strip.png
+LookAt.exe
+tests/look.cmd

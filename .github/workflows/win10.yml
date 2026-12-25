@@ -62,7 +62,10 @@ jobs:
         if: always()
         with: { name: "overlay-${{ matrix.kind }}", path: shots }
   dock:
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2022, windows-2025] }      # built like Windows 10 and like Windows 11
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -72,4 +75,4 @@ jobs:
         shell: powershell
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: dock-shots, path: shots }
+        with: { name: "dock-${{ matrix.os }}", path: shots }

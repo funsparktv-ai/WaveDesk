@@ -218,7 +218,7 @@ class Gallery : GlassWindow {
     public Gallery() : base("WaveDesk gallery") { }
     public void Start() { if (Open) { Hide(); return; } Present(600, 64 + (Widget.Kinds.Length + 1) / 2 * 66 + 12, true, -1); }
     protected override void Draw(Graphics g) {
-        Head(g, "Add a widget"); for (int i = 0; i < Widget.Kinds.Length; i++) { Widget.Kind k = Widget.Kinds[i]; Rectangle r = new Rectangle(20 + i % 2 * 284, 60 + i / 2 * 66, 276, 58); Fill(g, r, 10, Mix(Look.Raised, Look.Lit, Hot(r))); Edge(g, r, 10, Look.Line, 1); Glyph(g, k.Glyph, new RectangleF(r.X + 8, r.Y, 40, r.Height), 20, Over(r) ? 255 : 180); TextIn(g, k.Name, new RectangleF(r.X + 52, r.Y + 8, 216, 22), 14, true, 255, StringAlignment.Near); TextIn(g, k.About, new RectangleF(r.X + 52, r.Y + 29, 220, 20), 12.5f, false, 180, StringAlignment.Near); Click(r, delegate { Hide(); Program.AddWidget(k.Type); }); }
+        Head(g, "Add a widget"); Quiet(g, new Rectangle(W - 262, 14, 140, 32), "Ready-made sets", delegate { Hide(); Program.OpenLayouts(); }); for (int i = 0; i < Widget.Kinds.Length; i++) { Widget.Kind k = Widget.Kinds[i]; Rectangle r = new Rectangle(20 + i % 2 * 284, 60 + i / 2 * 66, 276, 58); Fill(g, r, 10, Mix(Look.Raised, Look.Lit, Hot(r))); Edge(g, r, 10, Look.Line, 1); Glyph(g, k.Glyph, new RectangleF(r.X + 8, r.Y, 40, r.Height), 20, Over(r) ? 255 : 180); TextIn(g, k.Name, new RectangleF(r.X + 52, r.Y + 8, 216, 22), 14, true, 255, StringAlignment.Near); TextIn(g, k.About, new RectangleF(r.X + 52, r.Y + 29, 220, 20), 12.5f, false, 180, StringAlignment.Near); Click(r, delegate { Hide(); Program.AddWidget(k.Type); }); }
     }
     protected override void Key(Keys k, bool ctrl) { if (k == Keys.Escape) Hide(); }
 }
@@ -227,16 +227,17 @@ class Gallery : GlassWindow {
 class LayoutsWindow : GlassWindow {
     readonly Field f = new Field(24); string note = ""; public LayoutsWindow() : base("WaveDesk layouts") { }
     public void Start() { if (Open) { Hide(); return; } f.Set(""); note = ""; Fit(); }
-    void Fit() { int n = Math.Min(9, Program.Desk.Layouts().Count); Present(520, 142 + (n == 0 ? 60 : (n + 2) / 3 * 128) + 12, !Open, -1); }
+    const int LW = 640, TOP = 366; void Fit() { int n = Math.Min(8, Program.Desk.Layouts().Count); Present(LW, TOP + 98 + (n == 0 ? 0 : (n + 3) / 4 * 122), !Open, -1); }
     void Keep() { string n = Program.Desk.SaveLayout(f.T); if (n == "") { note = "Type a name first"; Redraw(); return; } f.Set(""); note = "Saved as " + n; Fit(); }
     protected override void Draw(Graphics g) {
-        Head(g, "Layouts"); Input(g, new RectangleF(20, 58, W - 160, 40), f, "Name what's on screen now", true, 15); Button(g, new Rectangle(W - 130, 58, 110, 40), "Save", true, Keep); int steps = Program.Desk.UndoCount;
-        TextIn(g, note != "" ? note : Program.Desk.Layouts().Count == 0 ? "" : "Click one to use it", new RectangleF(24, 106, W - 190, 26), 13, false, 185, StringAlignment.Near); if (steps > 0) Button(g, new Rectangle(W - 150, 105, 130, 28), "Undo last change", false, delegate { Program.Desk.Undo(); note = "Undone"; Fit(); });
-        List<string> all = Program.Desk.Layouts(); if (all.Count == 0) { TextIn(g, "Arrange your widgets, then save them here", new RectangleF(20, 142, W - 40, 44), 14, false, 200, StringAlignment.Center); return; }
-        for (int i = 0; i < Math.Min(9, all.Count); i++) {
-            string n = all[i]; Rectangle r = new Rectangle(20 + i % 3 * 163, 140 + i / 3 * 128, 154, 119); bool on = Program.Desk.Showing(n); Fill(g, r, 10, on ? Look.Lit : Mix(Look.Raised, Look.Lit, Hot(r))); Edge(g, r, 10, on ? Accent : Look.Line, on ? 1.5f : 1);
-            foreach (Widget x in Wall.ReadLayout(Program.Desk.FileOf(n))) { float[] c4 = Widget.TintOf(x.Tint); Color c = c4[3] > 0 ? Color.FromArgb(235, (int)(c4[0] * 255), (int)(c4[1] * 255), (int)(c4[2] * 255)) : Color.FromArgb(x.Tint == "none" ? 60 : 130, 255, 255, 255); Fill(g, new RectangleF(r.X + 12 + x.Col * 18.8f, r.Y + 12 + x.Row * 24, x.CW * 18.8f - 3, x.CH * 24 - 3), 4.5f, c); }     // a small picture of the layout
-            TextIn(g, n, new RectangleF(r.X + 8, r.Bottom - 32, r.Width - 16, 26), 13, on, 250, StringAlignment.Center); Click(r, delegate { Program.Desk.UseLayout(n); note = "Using " + n; Fit(); });
+        Head(g, "Layouts"); TextIn(g, "Ready-made. Click one, then move or change anything you like", new RectangleF(20, 50, W - 190, 24), 13, false, 185, StringAlignment.Near); if (Program.Desk.UndoCount > 0) Button(g, new Rectangle(W - 150, 48, 130, 28), "Undo last change", false, delegate { Program.Desk.Undo(); note = "Undone"; Fit(); });
+        SetTiles(g, 20, 84, 192, 124, 12, 3, delegate { note = ""; Fit(); }); int y = TOP; Rule(g, 20, y - 8, W - 40);
+        TextIn(g, "Your own", new RectangleF(20, y + 2, 200, 24), 14, true, 255, StringAlignment.Near); TextIn(g, note != "" ? note : "Save how your widgets sit now, and come back to it later", new RectangleF(110, y + 2, W - 130, 24), 13, false, 185, StringAlignment.Near);
+        Input(g, new RectangleF(20, y + 34, W - 160, 40), f, "Give it a name", true, 15); Button(g, new Rectangle(W - 130, y + 34, 110, 40), "Save", true, Keep); List<string> all = Program.Desk.Layouts();
+        for (int i = 0; i < Math.Min(8, all.Count); i++) {
+            string n = all[i]; Rectangle r = new Rectangle(20 + i % 4 * 152, y + 88 + i / 4 * 122, 144, 112); bool on = Program.Desk.Showing(n); Fill(g, r, 10, on ? Look.Lit : Mix(Look.Raised, Look.Lit, Hot(r))); Edge(g, r, 10, on ? Accent : Look.Line, on ? 1.5f : 1);
+            Mini(g, new RectangleF(r.X + 10, r.Y + 10, r.Width - 20, r.Height - 44), Wall.ReadLayout(Program.Desk.FileOf(n)), Program.Desk.Cols, Program.Desk.Rows);
+            TextIn(g, n, new RectangleF(r.X + 8, r.Bottom - 31, r.Width - 16, 26), 13, on, 250, StringAlignment.Center); Click(r, delegate { Program.Desk.UseLayout(n); note = "Using " + n; Fit(); });
             if (Over(r)) { Rectangle d = new Rectangle(r.Right - 27, r.Y + 5, 22, 22); Fill(g, d, 7, Over(d) ? Look.Bad : Look.Base); Glyph(g, "\uE711", d, 9, 255); Click(d, delegate { N.Recycle(Program.Desk.FileOf(n)); note = "Moved " + n + " to the Recycle Bin"; Fit(); }); } }
     }
     protected override void Key(Keys k, bool ctrl) { if (k == Keys.Escape) Hide(); else if (k == Keys.Enter) Keep(); else if (f.Key(k, ctrl)) Redraw(); }

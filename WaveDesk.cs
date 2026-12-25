@@ -477,13 +477,13 @@ class Panel2 : NativeWindow {
 // The glass dock. The wallpaper draws it; this window is invisible and only catches the mouse.
 class Dock {
     const string GEAR = "Settings and widgets", FIND = "Search"; int ICON = 52; const int GAP = 14, PADX = 16, PADY = 12, OVER = 72, SIDE = 90; const float GROW = 0.42f, REACH = 125;
-    class Item { public string Path, Name; public bool Dir; public Bitmap Img, Quick; public DateTime Launched = DateTime.MinValue; public bool Live; }
+    class Item { public string Path, Name; public bool Dir; public Bitmap Img, Quick; public DateTime Launched = DateTime.MinValue; public bool Live; public float Off, Up; }      // Off: how far from its place it is drawn. Up: lifted by the mouse
     readonly List<Item> items = new List<Item>(); readonly string dir, desktop; readonly Rectangle wa; Rectangle win; Bitmap canvas; public Rectangle Win { get { return win; } } public Bitmap Canvas { get { return canvas; } }
     float amt, mx; int hot = -1; string signature = null; float[] xs, ws; public RectangleF Plate; public bool Visible;
 
     public Dock(string dir, string desktop, IntPtr parent) {
         this.dir = dir; this.desktop = desktop; wa = Screen.PrimaryScreen.WorkingArea;
-        hit = new Catch("WaveDesk dock", parent, true); hit.Hit = Clicked; hit.Hovered = delegate { Program.DockTouched(); }; hit.CanDrop = delegate(Point p) { int k = At(p); dragged = DateTime.UtcNow; return k >= 0 && items[k].Dir; }; hit.Dropped = Dropped;
+        hit = new Catch("WaveDesk dock", parent, true); hit.Hit = Clicked; hit.Hovered = delegate { Program.DockTouched(); }; hit.Dragging = Lift; hit.DragDone = Drop; hit.CanDrop = delegate(Point p) { int k = At(p); dragged = DateTime.UtcNow; return k >= 0 && items[k].Dir; }; hit.Dropped = Dropped;
     }
     readonly Catch hit; IntPtr Handle { get { return hit.Handle; } }
     static string Find(string name, string desktop) {
@@ -499,11 +499,32 @@ class Dock {
         foreach (string d in Directory.GetDirectories(desktop)) if ((File.GetAttributes(d) & FileAttributes.Hidden) == 0) more.Add(System.IO.Path.GetFileName(d));
         foreach (string r in new string[] { desktop, Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) }) if (Directory.Exists(r))
             foreach (string f in Directory.GetFiles(r)) { string x = System.IO.Path.GetExtension(f).ToLowerInvariant(); if (x == ".lnk" || x == ".url") more.Add(System.IO.Path.GetFileNameWithoutExtension(f)); }
-        foreach (string m in more) if (n.Count < 16 && !n.Exists(delegate(string q) { return string.Equals(q, m, StringComparison.OrdinalIgnoreCase); })) n.Add(m);
+        foreach (string m in more) if (m.IndexOf('|') < 0 && n.Count < 16 && !n.Exists(delegate(string q) { return string.Equals(q, m, StringComparison.OrdinalIgnoreCase); })) n.Add(m);
         List<string> hide = new List<string>(Cfg.Get("dock.hide", "").Split('|')); n.RemoveAll(delegate(string q) { return hide.Contains(q); });
-        if (Cfg.On("dock.find", true)) n.Insert(0, FIND); if (Cfg.On("dock.game", true)) n.Add("Game mode"); if (Cfg.On("dock.menu", true)) n.Add(GEAR); return n;
+        if (Cfg.On("dock.find", true)) n.Insert(0, FIND); if (Cfg.On("dock.game", true)) n.Add("Game mode"); if (Cfg.On("dock.menu", true)) n.Add(GEAR); return Ordered(n);
+    }
+    static List<string> Ordered(List<string> n) {      // the order you gave it by moving icons. Something new goes next to its usual neighbour
+        string o = Cfg.Get("dock.order", ""); if (o == "") return n; List<string> r = new List<string>(); foreach (string w in o.Split('|')) if (n.Contains(w) && !r.Contains(w)) r.Add(w);
+        for (int i = 0; i < n.Count; i++) if (!r.Contains(n[i])) { int at = i == 0 ? 0 : r.Count; for (int j = i - 1; j >= 0; j--) { int k = r.IndexOf(n[j]); if (k >= 0) { at = k + 1; break; } } r.Insert(at, n[i]); } return r;
+    }
+    // ---- hold an icon and move it: the others make room, and the new order is remembered
+    int carry = -1; bool missed; float carryX, grab; public string Order { get { List<string> n = new List<string>(); foreach (Item i in items) n.Add(i.Name); return string.Join("|", n.ToArray()); } } public bool Carrying { get { return carry >= 0; } } float Slot(int i) { return win.Width / 2f - (items.Count * (ICON + GAP) - GAP) / 2f + i * (ICON + GAP) + ICON / 2f; }
+    void Lift(Point s) {
+        float lx = s.X - win.X; if (carry < 0) {
+            if (missed) return; int k = -1; for (int i = 0; i < items.Count; i++) if (lx >= xs[i] - GAP / 2 && lx < xs[i] + ws[i] + GAP / 2) k = i; if (k < 0) { missed = true; return; }
+            carry = k; grab = lx - xs[k] - ws[k] / 2; hot = -1; Program.DockLift(); }
+        carryX = Math.Max(Slot(0) - 20, Math.Min(Slot(items.Count - 1) + 20, lx - grab)); Program.DockTouched();
+    }
+    void Drop() {
+        missed = false; if (carry < 0) return; carry = -1; List<string> n = new List<string>(); foreach (Item i in items) n.Add(i.Name); string now = string.Join("|", n.ToArray());
+        if (now != string.Join("|", Names().ToArray())) { Cfg.Set("dock.order", now); signature = ICON + "|" + now; } Program.DockTouched();
+    }
+    bool Slide(double dt) {      // true while an icon is held or still on its way
+        if (carry >= 0) { int to = Math.Max(0, Math.Min(items.Count - 1, (int)Math.Round((carryX - Slot(0)) / (ICON + GAP)))); while (to != carry) { int by = to > carry ? 1 : -1; Item a = items[carry]; items[carry] = items[carry + by]; items[carry].Off += by * (ICON + GAP); items[carry + by] = a; carry += by; } }
+        bool on = carry >= 0; float slow = (float)Math.Exp(-dt * 15); for (int i = 0; i < items.Count; i++) { Item t = items[i]; bool held = i == carry; t.Up = held ? 1 - (1 - t.Up) * slow : t.Up * slow; if (t.Up < 0.01f) t.Up = 0; if (!held) { t.Off *= slow; if (Math.Abs(t.Off) < 0.3f) t.Off = 0; } on |= t.Off != 0 || t.Up != 0; } return on;
     }
     public bool Refresh() {   // cheap check, rebuilds only when something changed
+        if (carry >= 0) return false;
         List<string> n = Names(); int size = Math.Max(40, Math.Min(68, (int)Cfg.Num("dock.size", 52))); while (size > 36 && n.Count * (size + GAP) > wa.Width - 160) size -= 2; string sig = size + "|" + string.Join("|", n.ToArray()); if (sig == signature) return false; signature = sig; ICON = size; hot = -1; amt = 0;
         foreach (Item i in items) { if (i.Img != null) i.Img.Dispose(); if (i.Quick != null) i.Quick.Dispose(); } items.Clear();
         foreach (string x in n) { Item i = new Item(); i.Name = x; i.Path = Find(x, desktop); i.Dir = Directory.Exists(i.Path); try { i.Img = Tile(i); i.Quick = Sprite(i.Img); } catch (Exception e) { Program.Log(e); } items.Add(i); }
@@ -559,10 +580,6 @@ class Dock {
         if (i.Dir) { Program.HoldPanel(i.Path, new Rectangle((int)(win.X + xs[at]) - GAP / 2, (int)Plate.Top - 14, (int)ws[at] + GAP, (int)Plate.Height + 14)); return; }
         Process.Start(new ProcessStartInfo(i.Path) { UseShellExecute = true });
     }
-    void Move(Item i, int by) {
-        List<string> n = new List<string>(); foreach (Item x in items) if (!x.Path.StartsWith("cmd:")) n.Add(x.Name); int a = n.IndexOf(i.Name), b = a + by; if (a < 0 || b < 0 || b >= n.Count) return; n.RemoveAt(a); n.Insert(b, i.Name);
-        File.WriteAllLines(System.IO.Path.Combine(dir, "dock.txt"), n.ToArray()); Program.SettingsChanged();
-    }
     void Menu(Item i) {
         ContextMenuStrip m = Menus.New();
         if (i != null && i.Path == "cmd:find") { Menus.Add(m, "Open search (" + Program.HotkeyName + ")", Program.OpenSearch); Menus.Add(m, "Take out of the dock", delegate { Cfg.Set("dock.find", false); Program.SettingsChanged(); }); }
@@ -571,10 +588,10 @@ class Dock {
         else if (i != null) {
             Menus.Add(m, i.Dir ? "Open in File Explorer" : "Open " + i.Name, delegate { Process.Start(new ProcessStartInfo(i.Path) { UseShellExecute = true }); });
             if (i.Dir) Menus.Add(m, "Add an app\u2026", delegate { Program.Pick("Add which app to " + i.Name + "?", delegate(Search.Entry e) { Put(e.Launch, e.Name, i.Path); }); });
-            m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "Move left", delegate { Move(i, -1); }); Menus.Add(m, "Move right", delegate { Move(i, 1); });
+            m.Items.Add(new ToolStripSeparator());
             if (i.Dir) Menus.Add(m, "Hide from the dock", delegate { string h = Cfg.Get("dock.hide", ""); Cfg.Set("dock.hide", h == "" ? i.Name : h + "|" + i.Name); Program.SettingsChanged(); }); else Menus.Add(m, "Take out of the dock", delegate { N.Recycle(i.Path); Program.SettingsChanged(); });
         }
-        if (i != null) m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "New folder\u2026", NewFolder); Menus.Add(m, "WaveDesk settings", Program.OpenSettings); Menus.Pop(m);
+        if (i != null) m.Items.Add(new ToolStripSeparator()); if (Cfg.Get("dock.order", "") != "") Menus.Add(m, "Put icons back in order", delegate { Cfg.Set("dock.order", ""); Program.SettingsChanged(); }); Menus.Add(m, "New folder\u2026", NewFolder); Menus.Add(m, "WaveDesk settings", Program.OpenSettings); Menus.Pop(m);
     }
     public void TestMenu() { foreach (Item i in items) if (i.Dir) { Menu(i); return; } }   // --menu
     void NewFolder() { string b = System.IO.Path.Combine(desktop, "New folder"), p = b; for (int k = 2; Directory.Exists(p); k++) p = b + " " + k; Directory.CreateDirectory(p); Program.SettingsChanged(); Process.Start(new ProcessStartInfo(p) { UseShellExecute = true }); }
@@ -589,28 +606,30 @@ class Dock {
     // true while something is moving
     public bool Tick(Point p, bool hold) {
         if (!Visible || items.Count == 0) return false;
-        N.PT q; q.X = p.X; q.Y = p.Y; bool over = Plate.Contains(p) && (N.WindowFromPoint(q) == Handle || (DateTime.UtcNow - dragged).TotalMilliseconds < 200); int was = hot; float wasAmt = amt, wasMx = mx;
+        N.PT q; q.X = p.X; q.Y = p.Y; bool over = Plate.Contains(p) && (N.WindowFromPoint(q) == Handle || (DateTime.UtcNow - dragged).TotalMilliseconds < 200); if (carry >= 0) over = hold = false; int was = hot; float wasAmt = amt, wasMx = mx;
         hot = -1; if (over) { float lx = p.X - win.X; for (int i = 0; i < items.Count; i++) if (lx >= xs[i] - GAP / 2 && lx < xs[i] + ws[i] + GAP / 2) hot = i; }
         // by the clock, not by the picture: the same speed on every PC
         double now = Motion.Now, dt = Math.Max(0.002, Math.Min(0.05, now - ticked)); ticked = now;
         if (over) mx = amt < 0.05f ? p.X - win.X : mx + (p.X - win.X - mx) * (float)(1 - Math.Exp(-dt * 53));
         float goal = over || hold ? 1 : 0; amt += (goal - amt) * (float)(1 - Math.Exp(-dt * 18.3)); if (Math.Abs(goal - amt) < 0.012f) amt = goal; if (Math.Abs(p.X - win.X - mx) < 0.4f && over) mx = p.X - win.X;
         bool bounce = false; foreach (Item i in items) if ((DateTime.UtcNow - i.Launched).TotalMilliseconds < 900) bounce = true;
-        bounce |= Arriving; if (was == hot && wasAmt == amt && wasMx == mx && !bounce && !settle) return false;
-        settle = bounce; Layout(); Paint(); return true;
+        bounce |= Arriving; bounce |= Slide(dt); if (was == hot && wasAmt == amt && wasMx == mx && !bounce && !settle) return false;
+        settle = bounce; Layout(); if (carry >= 0) items[carry].Off = carryX - xs[carry] - ws[carry] / 2; Paint(); return true;
     }
     bool settle; double ticked; public Rectangle Reach { get { Rectangle r = win; r.Inflate(50, 50); return r; } }      // everything a moving dock can touch
     void Paint() {
         using (Graphics g = Graphics.FromImage(canvas)) {
             // standing still it is drawn once, with the best quality
             bool rest = amt == 0 && !settle && !Arriving; float full = SP; g.Clear(Color.Transparent); Fine(g); if (!rest) g.InterpolationMode = InterpolationMode.Bilinear;
-            for (int i = 0; i < items.Count; i++) {
-                if (items[i].Img == null) continue; double ms = (DateTime.UtcNow - items[i].Launched).TotalMilliseconds;
+            for (int o = 0; o <= items.Count; o++) {
+                int i = o == items.Count ? carry : o; if (i < 0 || (o < items.Count && i == carry) || items[i].Img == null) continue;      // the one you hold goes on top of the others
+                double ms = (DateTime.UtcNow - items[i].Launched).TotalMilliseconds;
                 float hop = ms < 900 ? (float)(Math.Abs(Math.Sin(ms / 900 * Math.PI * 2)) * 16 * (1 - ms / 1100)) : 0, y = win.Height - PADY - ws[i] - hop; if (Arriving) y += (1 - Motion.Pop((float)((Motion.Now - bornAt - i * 0.045) / 0.5))) * (ICON + 44);
-                float z = ws[i] / full; if (!rest && items[i].Quick != null) g.DrawImage(items[i].Quick, new RectangleF(xs[i] - z, y - z, (full + 2) * z, (full + 6) * z)); else {
+                float big = 1 + 0.2f * items[i].Up, z = ws[i] * big / full, x0 = xs[i] + items[i].Off - ws[i] * (big - 1) / 2; y -= ws[i] * (big - 1) + 7 * items[i].Up;
+                if (!rest && items[i].Quick != null) g.DrawImage(items[i].Quick, new RectangleF(x0 - z, y - z, (full + 2) * z, (full + 6) * z)); else {
                 using (GraphicsPath sp = Panel2.Round(new RectangleF(xs[i] + 1, y + 3, ws[i] - 2, ws[i]), ws[i] * 0.235f)) using (Brush sh = new SolidBrush(Color.FromArgb(46, 0, 0, 20))) g.FillPath(sh, sp);
                 g.DrawImage(items[i].Img, new RectangleF(xs[i], y, ws[i], ws[i])); }
-                if (items[i].Live) using (Brush dot = new SolidBrush(Color.FromArgb(235, 255, 255, 255))) { float dw = 4.5f + Math.Max(0, ws[i] - ICON) * 0.42f; using (GraphicsPath dp = Look.Round(new RectangleF(xs[i] + ws[i] / 2 - dw / 2, win.Height - 8.2f, dw, 4.5f), 2.2f)) g.FillPath(dot, dp); }
+                if (items[i].Live && items[i].Up == 0) using (Brush dot = new SolidBrush(Color.FromArgb(235, 255, 255, 255))) { float dw = 4.5f + Math.Max(0, ws[i] - ICON) * 0.42f; using (GraphicsPath dp = Look.Round(new RectangleF(xs[i] + items[i].Off + ws[i] / 2 - dw / 2, win.Height - 8.2f, dw, 4.5f), 2.2f)) g.FillPath(dot, dp); }
             }
             if (hot >= 0 && !items[hot].Dir && amt > 0.5f) using (Font f = new Font("Segoe UI Semibold", 13, GraphicsUnit.Pixel)) {
                 g.TextRenderingHint = TextRenderingHint.AntiAlias; SizeF z = g.MeasureString(items[hot].Name, f); float cx = xs[hot] + ws[hot] / 2, ty = win.Height - PADY - ICON * (1 + GROW) - 36;
@@ -829,7 +848,7 @@ static class Program {
     static void GoBack() { Process.Start(new ProcessStartInfo(Path.Combine(dir, "uninstall.exe"), "/revert") { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() }); }
     public static void RightClick(Point p) {      // a right-click on the empty desktop
         ContextMenuStrip m = Menus.New(); ToolStripMenuItem b = Menus.Sub(m, "Background"); foreach (Back.Kind k0 in Back.All) { Back.Kind k = k0; if ((k.Id == "picture" || k.Id == "video") && !File.Exists(Cfg.Get("bg." + k.Id, ""))) continue; Menus.AddTo(b, (k.Id == Back.Id ? "\u2022 " : "") + k.Name, delegate { UseBackground(k.Id); }); } Menus.AddTo(b, "More\u2026", OpenBack);
-        Menus.Add(m, Music.On ? "Turn music off" : "Turn music on", delegate { Music.On = !Music.On; }); Menus.Add(m, "Add a widget", OpenGallery); ToolStripMenuItem l = Menus.Sub(m, "Layouts"); foreach (string n0 in wall.Layouts()) { string n = n0; Menus.AddTo(l, (wall.Showing(n) ? "\u2022 " : "") + n, delegate { wall.UseLayout(n); }); } if (wall.UndoCount > 0) Menus.AddTo(l, "Undo last change", wall.Undo); Menus.AddTo(l, "Save or manage\u2026", OpenLayouts); Menus.Add(m, "To-do list", OpenTodo);
+        Menus.Add(m, Music.On ? "Turn music off" : "Turn music on", delegate { Music.On = !Music.On; }); Menus.Add(m, "Add a widget", OpenGallery); ToolStripMenuItem l = Menus.Sub(m, "Layouts"); foreach (Sets.Set s0 in Sets.All) { Sets.Set s = s0; Menus.AddTo(l, (wall.Showing(s) ? "\u2022 " : "") + s.Name, delegate { wall.Use(s); }); } if (wall.Layouts().Count > 0) l.DropDownItems.Add(new ToolStripSeparator()); foreach (string n0 in wall.Layouts()) { string n = n0; Menus.AddTo(l, (wall.Showing(n) ? "\u2022 " : "") + n, delegate { wall.UseLayout(n); }); } l.DropDownItems.Add(new ToolStripSeparator()); if (wall.UndoCount > 0) Menus.AddTo(l, "Undo last change", wall.Undo); Menus.AddTo(l, "Save or manage\u2026", OpenLayouts); Menus.Add(m, "To-do list", OpenTodo);
         m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "Open desktop folder", delegate { Shell(desktop); }); Menus.Add(m, "Display settings", delegate { Shell("ms-settings:display"); }); m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "WaveDesk settings", OpenSettings); if (CanGoBack) Menus.Add(m, "Put my desktop back\u2026", GoBack); Menus.Add(m, "Windows menu", delegate { DeskMenu.Windows(p); }); Menus.Pop(m);
     }
     static UpdateWindow update; public static void OpenUpdate(bool ask) { update.Start(ask); } public static void OpenPage(string u) { Shell(u); }
@@ -851,8 +870,8 @@ static class Program {
     public static void TestPanel() { panel.Pinned = true; panel.Show(Path.Combine(desktop, "Bots"), new Rectangle(460, 620, 60, 90)); }   // --panel
     public static void Bench() { wall.Bench(dir); }
     public static void Report() {   // tests, only with --awake: write down what is playing, and take in a video named in test-video.txt
-        if (!awake) return; string v = Path.Combine(dir, "test-video.txt"); if (File.Exists(v)) { string f = File.ReadAllText(v).Trim(); File.Delete(v); TakeVideo(f); }
-        File.WriteAllText(Path.Combine(dir, "test-state.txt"), "background " + Back.Id + ", software " + wall.Software + " still " + Still + " pause " + soft + " ms, " + wall.About + ", music " + Music.On + " at " + Music.Time.ToString("0.0") + " s, level " + Music.Level.ToString("0.000") + ", from video " + Music.FromVideo + ", busy " + Back.Busy + " " + Back.Done + "%, status: " + Back.Status + Music.Status);
+        if (!awake) return; string ts = Path.Combine(dir, "test-set.txt"); if (File.Exists(ts)) { string sn = File.ReadAllText(ts).Trim(); File.Delete(ts); foreach (Sets.Set q in Sets.All) if (q.Name == sn) wall.Use(q); } string v = Path.Combine(dir, "test-video.txt"); if (File.Exists(v)) { string f = File.ReadAllText(v).Trim(); File.Delete(v); TakeVideo(f); }
+        File.WriteAllText(Path.Combine(dir, "test-state.txt"), "background " + Back.Id + ", software " + wall.Software + " still " + Still + " pause " + soft + " ms, " + wall.About + ", music " + Music.On + " at " + Music.Time.ToString("0.0") + " s, level " + Music.Level.ToString("0.000") + ", from video " + Music.FromVideo + ", busy " + Back.Busy + " " + Back.Done + "%, status: " + Back.Status + Music.Status + "\r\n" + dock.Order);
     }
     public static void DockMenu() { dock.TestMenu(); }
     public static void Shot() {   // WaveDesk's own picture of itself: wallpaper, dock, tiles and any open WaveDesk window
@@ -867,6 +886,7 @@ static class Program {
         dock.Show(on); Plate();
     }
     static void Plate() { wall.SetDock(dock); }
+    public static void DockLift() { want = null; if (panel.Open) panel.Close(); }
     public static void DockTouched() { if (dock != null && main != null && !beating && !GameOn) try { DockStep(Fake ?? Cursor.Position); } catch (Exception e) { Log(e); } }      // no waiting for the next look at the mouse
 
     static bool Covered() {   // is something maximised or full screen on top of the desktop?
@@ -917,7 +937,7 @@ static class Program {
         N.PT q; if (!N.GetCursorPos(out q)) return; Point p = Fake ?? new Point(q.X, q.Y);
         int left = N.GetAsyncKeyState(1); bool down = (left & 0x8000) != 0; Clicked = down || (left & 1) != 0;      // the low bit means: pressed since we last asked
         DeskMenu.Listen(!covered && !locked && !GameOn && !awake && Cfg.On("desk.menu", true) && DeskMenu.Desktop(N.WindowFromPoint(q)));
-        Rectangle src = panel.Source; RectangleF plate = dock.Plate; bool keep = panel.Open && dock.Visible && src.Bottom >= plate.Bottom - 2;
+        Rectangle src = panel.Source; RectangleF plate = dock.Plate; bool keep = !dock.Carrying && panel.Open && dock.Visible && src.Bottom >= plate.Bottom - 2;
         held = keep; if (!beating) DockStep(p);
         panel.Tick(p);
         if (dock.Visible) {   // hovering a folder in the dock opens its panel after a short rest
