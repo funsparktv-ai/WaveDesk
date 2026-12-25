@@ -22,13 +22,14 @@ The [setup guide](SETUP.md) covers the first start, updating, removing it, and w
 - **Music.** Each scene has its own original track, off until you turn it on. You can choose your own file, and each background remembers its choice. Music pauses for games, films, other players and a locked PC.
 
 - **Colours that follow the day.** With Waves and Plain colours: pink sunrise, blue day, orange sunset, and deep purple with twinkling stars at night.
-- **Glass dock.** Matching rounded icons on a bar that bends the waves behind it. Icons grow under the mouse. While it's on, the normal desktop icons are hidden.
+- **Glass dock.** Matching rounded icons on a bar that bends the waves behind it. Icons grow under the mouse. Hold one and move it to rearrange the dock. While it's on, the normal desktop icons are hidden.
 - **Hover folders.** Point at a folder and a panel shows what's inside (first 20 items). Click the folder to keep the panel open. Click an item to open it, or right-click to move or remove it. "Open folder" shows it in File Explorer.
-- **A short guide.** It opens on the first start. After that, search for `help` or use the gear at the end of the dock.
-- **Widgets.** Clock (round, digital or world), calendar, weather, system, to-do, YouTube, Instagram, music, photo, quote, apps and countdown, in small and medium (wide or tall), and many in large. Drag them anywhere on the grid. Point at one and its options gear appears in the corner. Up to 13 at once.
+- **A short tour.** After the first start you try four things for real: move a widget, move a dock icon, open the menu and search. Take it again from "How it works" in Settings.
+- **Widgets.** Clock (round, digital or world), calendar, weather, system, to-do, YouTube, Instagram, music, photo, quote, apps and countdown, in small and medium (wide or tall), and many in large. Drag them on a grid, or turn on "Don't lock widgets to the grid" in Settings and put them anywhere. Point at one and its options gear appears in the corner. Up to 13 at once.
+- **Ready-made widget sets.** Everyday, Simple, Study, Gaming and Creator, one click each. Your own dates, quotes and photos come along.
 - **Layouts.** Save an arrangement under a name and switch between them from the right-click menu, the Layouts window, or quick search (`layout: name`). The last ten arrangements are kept, so a switch, a reset or a removed widget can be undone. An Undo button appears each time.
 - **Bots.** In the dock folder named `Bots`, VS Code shortcuts to Python Discord bots get a run and stop button, with a log for each.
-- **Quick search.** The magnifier in the dock or Alt+Space opens a search bar for apps, projects and small sums. It falls back to Ctrl+Space if Alt+Space is taken.
+- **Quick search.** The magnifier in the dock or Alt+Space opens a search bar for apps, projects and small sums. It falls back to Ctrl+Space if Alt+Space is taken. A search bar can also stay on the desktop, switched on in Settings.
 - **Game mode.** Nothing is ticked until you choose. It closes the apps you tick, pauses the wallpaper and shows how much memory came free. It closes windows the way the X button does, and leaves an app alone if its window stays open.
 - **Dock folders made for you.** The first start can make Games, Code, Create, Social, Media and Tools and fill them with the apps you already have. Folders you made yourself are left alone.
 - **Automatic sorting.** Newly installed apps get a shortcut in the folder that fits (Games, Code, Create, Social, Media, or Tools when unsure). It also repairs shortcuts that break when an app's update moves it.
@@ -36,12 +37,12 @@ The [setup guide](SETUP.md) covers the first start, updating, removing it, and w
 - **Its own right-click menu.** Right-click the empty desktop to change the background, music, widgets or layout. Hold Shift, or choose "Windows menu", for the normal one.
 - **Clear taskbar.** A slider in Settings, off at first. Windows has no setting for this. On Windows 11 WaveDesk loads a small piece (`native/taskbar.dll`) into Windows Explorer. On Windows 10 it asks Windows directly instead, and loads nothing. It only changes the taskbar's background, and puts it back when WaveDesk closes. Some antivirus programs may ask about it, and a big Windows update could stop it working.
 - **Dock extras.** Dots for open apps, a right-click menu, and dragging files or shortcuts onto a folder.
-- **System details.** Click the system widget to see what is using the most memory.
-- **Updates.** A window tells you when there is a new version, then downloads it from GitHub, checks its fingerprint and installs it with one click. You can turn it off in Settings.
+- **System details.** The system widget shows processor, graphics, memory, battery and disk use. In its options you choose which ones, and which graphics card or disk. Click it to see what is using the most memory.
+- **Updates.** A window tells you when there is a new version, then downloads it from GitHub, checks its fingerprint and installs it with one click. Afterwards a list shows what's new. You can turn it off in Settings.
 - **Settings window.** From the gear in the dock, the tray icon, or quick search.
 - **Stays out of the way.** Drawing stops while windows hide the desktop (one maximised, or several side by side), while the PC is locked and while the screen is off. It runs at half speed on battery and after three minutes without mouse or keyboard use.
 
-Measured on an i5-1135G7 laptop at 1366x768: about 95 MB of memory in Task Manager with the desktop showing, about 6% graphics use with Waves and up to 16% with the busier scenes, and 0% behind a full-screen window. A video background uses about 100 MB more memory.
+Measured on an i5-1135G7 laptop at 1366x768: about 95 MB of memory in Task Manager with the desktop showing, about 6% graphics use with Waves and up to 16% with the busier scenes, and 0% behind a full-screen window. On a PC without a working graphics card the picture slows down or stays still, so the PC stays fast. A video background uses about 100 MB more memory.
 
 ## Build
 
