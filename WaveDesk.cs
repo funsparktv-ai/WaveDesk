@@ -613,10 +613,10 @@ static class Icons {
     interface IBrowser { void a1(); void a2(); void a3(); void a4(); void a5(); void a6(); void a7(); void a8(); void a9(); void a10(); void a11(); void a12();
         void QueryActiveShellView([MarshalAs(UnmanagedType.IUnknown)] out object v); }
     [ComImport, Guid("1af3a467-214f-4298-908e-06b03e0b39f9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IView2 { void a1(); void a2(); void a3(); void Item(int i, out IntPtr pidl); void ItemCount(uint f, out int n); void a6(); void a7(); void a8(); void a9();
+    interface IView2 { void a1(); void a2(); void a3(); void Item(int i, out IntPtr pidl); void ItemCount(uint f, out int n); void a6(); void a7(); void a8(); void GetItemPosition(IntPtr pidl, out N.PT p);
         void GetSpacing(out N.PT p); void a11(); void a12(); void a13();
         void SelectAndPositionItems(uint n, [MarshalAs(UnmanagedType.LPArray)] IntPtr[] items, [MarshalAs(UnmanagedType.LPArray)] N.PT[] pts, uint f);
-        void b1(); void b2(); void b3(); void b4(); void b5(); void b6(); void b7(); void SetCurrentFolderFlags(uint mask, uint flags); }
+        void b1(); void b2(); void b3(); void b4(); void b5(); void b6(); void b7(); void SetCurrentFolderFlags(uint mask, uint flags); void GetCurrentFolderFlags(out uint flags); }
     [ComImport, Guid("000214E6-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IFolder { void a1(); void a2(); void a3(); void a4(); void a5(); void a6(); void a7(); void a8(); void GetDisplayNameOf(IntPtr pidl, uint f, IntPtr strret); }
     [DllImport("shell32.dll", PreserveSig = false)] static extern void SHGetDesktopFolder(out IFolder f);
@@ -631,6 +631,20 @@ static class Icons {
         object disp = wins.GetType().InvokeMember("FindWindowSW", System.Reflection.BindingFlags.InvokeMethod, null, wins, a, new System.Reflection.ParameterModifier[] { pm }, null, null);
         object o; ((ISvc)disp).QueryService(new Guid("4C96BE40-915C-11CF-99D3-00AA004AE837"), typeof(IBrowser).GUID, out o);
         object v; ((IBrowser)o).QueryActiveShellView(out v); return (IView2)v;
+    }
+    static List<KeyValuePair<string, IntPtr>> All(IView2 view) {      // each icon's full name (a path, or a code for things like the Recycle Bin)
+        IFolder f; SHGetDesktopFolder(out f); int n; view.ItemCount(2, out n); List<KeyValuePair<string, IntPtr>> all = new List<KeyValuePair<string, IntPtr>>(); IntPtr sr = Marshal.AllocCoTaskMem(1200);
+        for (int i = 0; i < n; i++) { IntPtr p; view.Item(i, out p); f.GetDisplayNameOf(p, 0x8000, sr); StringBuilder b = new StringBuilder(1024); StrRetToBuf(sr, p, b, 1024); all.Add(new KeyValuePair<string, IntPtr>(b.ToString(), p)); } Marshal.FreeCoTaskMem(sr); return all;
+    }
+    // Writes down where every desktop icon is, and puts them back there. The installer's test build uses both.
+    public static void Remember(string file) {
+        IView2 view = View(); uint flags; view.GetCurrentFolderFlags(out flags); List<string> l = new List<string>(); l.Add("flags\t" + (flags & 0x1005));
+        foreach (KeyValuePair<string, IntPtr> k in All(view)) { N.PT p; view.GetItemPosition(k.Value, out p); l.Add(k.Key + "\t" + p.X + "\t" + p.Y); Marshal.FreeCoTaskMem(k.Value); } File.WriteAllLines(file, l.ToArray());
+    }
+    public static void Restore(string file) {
+        Dictionary<string, N.PT> was = new Dictionary<string, N.PT>(StringComparer.OrdinalIgnoreCase); uint flags = 0; foreach (string s in File.ReadAllLines(file)) { string[] p = s.Split('\t'); if (p.Length == 2) flags = uint.Parse(p[1]); else if (p.Length == 3) { N.PT q; q.X = int.Parse(p[1]); q.Y = int.Parse(p[2]); was[p[0]] = q; } }
+        IView2 view = View(); view.SetCurrentFolderFlags(5, 0); List<IntPtr> ids = new List<IntPtr>(); List<N.PT> pts = new List<N.PT>(); List<KeyValuePair<string, IntPtr>> all = All(view); foreach (KeyValuePair<string, IntPtr> k in all) { N.PT q; if (was.TryGetValue(k.Key, out q)) { ids.Add(k.Value); pts.Add(q); } }
+        if (ids.Count > 0) view.SelectAndPositionItems((uint)ids.Count, ids.ToArray(), pts.ToArray(), 0x80); foreach (KeyValuePair<string, IntPtr> k in all) Marshal.FreeCoTaskMem(k.Value); view.SetCurrentFolderFlags(0x1005, flags);
     }
     public static void Row(string dir, string desktop) {
         IView2 view = View();
@@ -668,6 +682,7 @@ static class Program {
     [STAThread] static int Main(string[] args) {
         dir = AppDomain.CurrentDomain.BaseDirectory; Cfg.Load(dir); Todo.Load(dir); Bots.Init(dir); string quit = Path.Combine(dir, "quit.flag");
         if (args.Length > 0 && args[0] == "--compile") { try { Gpu.Compile(dir); return 0; } catch (Exception e) { Log(e); return 1; } }
+        if (args.Length > 1 && (args[0] == "--remember" || args[0] == "--restore")) { N.SetProcessDPIAware(); try { if (args[0] == "--remember") Icons.Remember(args[1]); else Icons.Restore(args[1]); return 0; } catch (Exception e) { Log(e); return 1; } }
         if (args.Length > 3 && args[0] == "--import") { Thread w = new Thread(delegate() { Back.Work(args[1], int.Parse(args[2]), int.Parse(args[3])); }); w.SetApartmentState(ApartmentState.MTA); w.Start(); w.Join(); return 0; }
         if (args.Length > 1 && args[0] == "--folders") { ManualResetEvent done = new ManualResetEvent(false); Sorter.SetUp(dir, args[1], delegate(int f, int n) { File.WriteAllText(Path.Combine(dir, "test-folders.txt"), f + " folders, " + n + " shortcuts"); done.Set(); }); done.WaitOne(60000); return 0; }     // tests: use another folder as if it were the desktop
         if (args.Length > 1 && args[0] == "--windows") { N.SetProcessDPIAware(); try { Pictures(args[1]); return 0; } catch (Exception e) { Log(e); return 1; } }
@@ -719,7 +734,7 @@ static class Program {
         ToolStripMenuItem dk = new ToolStripMenuItem("Glass dock (hides desktop icons)"); dk.CheckOnClick = true; dk.Checked = dock.Visible; dockItem = dk;
         dk.CheckedChanged += delegate { UseDock(dk.Checked); try { if (dk.Checked) File.Delete(off); else File.WriteAllText(off, ""); } catch (Exception e) { Log(e); } };
         menu.Items.Add(dk); menu.Items.Add("Line up desktop icons", null, delegate { try { Icons.Row(dir, desktop); } catch (Exception e) { Log(e); } });
-        Menus.Add(menu, "How WaveDesk works", OpenGuide); Menus.Add(menu, "Check for updates", delegate { OpenUpdate(true); }); menu.Items.Add("Quit WaveDesk", null, delegate { Quit(); });
+        Menus.Add(menu, "How WaveDesk works", OpenGuide); Menus.Add(menu, "Check for updates", delegate { OpenUpdate(true); }); if (CanGoBack) Menus.Add(menu, "Put my desktop back\u2026", GoBack); menu.Items.Add("Quit WaveDesk", null, delegate { Quit(); });
         foreach (ToolStripItem i in menu.Items) i.ForeColor = Color.White; tray.ContextMenuStrip = menu; tray.Visible = true; tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
 
         SystemEvents.SessionSwitch += delegate(object s, SessionSwitchEventArgs e) {
@@ -781,10 +796,13 @@ static class Program {
     public static bool FoldersMissing { get { return Sorter.Missing(desktop); } }
     public static void SetUpFolders() { Say("Sorting your apps into folders\u2026"); Sorter.SetUp(dir, desktop, delegate(int f, int n) { OnMain(delegate { dock.Refresh(); Plate(); preload = true; Say(f == 0 ? "No folders were needed" : n + " apps sorted into " + f + " new folders"); }); }); }
     static void Shell(string s) { try { Process.Start(new ProcessStartInfo(s) { UseShellExecute = true }); } catch (Exception e) { Log(e); } }
+    // The test installer saves how the desktop was. Only then is there a way back to offer.
+    static bool CanGoBack { get { return File.Exists(Path.Combine(dir, "before\\icons.txt")) && File.Exists(Path.Combine(dir, "uninstall.exe")); } }
+    static void GoBack() { Process.Start(new ProcessStartInfo(Path.Combine(dir, "uninstall.exe"), "/revert") { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() }); }
     public static void RightClick(Point p) {      // a right-click on the empty desktop
         ContextMenuStrip m = Menus.New(); ToolStripMenuItem b = Menus.Sub(m, "Background"); foreach (Back.Kind k0 in Back.All) { Back.Kind k = k0; if ((k.Id == "picture" || k.Id == "video") && !File.Exists(Cfg.Get("bg." + k.Id, ""))) continue; Menus.AddTo(b, (k.Id == Back.Id ? "\u2022 " : "") + k.Name, delegate { UseBackground(k.Id); }); } Menus.AddTo(b, "More\u2026", OpenBack);
         Menus.Add(m, Music.On ? "Turn music off" : "Turn music on", delegate { Music.On = !Music.On; }); Menus.Add(m, "Add a widget", OpenGallery); ToolStripMenuItem l = Menus.Sub(m, "Layouts"); foreach (string n0 in wall.Layouts()) { string n = n0; Menus.AddTo(l, (wall.Showing(n) ? "\u2022 " : "") + n, delegate { wall.UseLayout(n); }); } if (wall.UndoCount > 0) Menus.AddTo(l, "Undo last change", wall.Undo); Menus.AddTo(l, "Save or manage\u2026", OpenLayouts); Menus.Add(m, "To-do list", OpenTodo);
-        m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "Open desktop folder", delegate { Shell(desktop); }); Menus.Add(m, "Display settings", delegate { Shell("ms-settings:display"); }); m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "WaveDesk settings", OpenSettings); Menus.Add(m, "Windows menu", delegate { DeskMenu.Windows(p); }); Menus.Pop(m);
+        m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "Open desktop folder", delegate { Shell(desktop); }); Menus.Add(m, "Display settings", delegate { Shell("ms-settings:display"); }); m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "WaveDesk settings", OpenSettings); if (CanGoBack) Menus.Add(m, "Put my desktop back\u2026", GoBack); Menus.Add(m, "Windows menu", delegate { DeskMenu.Windows(p); }); Menus.Pop(m);
     }
     static UpdateWindow update; public static void OpenUpdate(bool ask) { update.Start(ask); } public static void OpenPage(string u) { Shell(u); }
     public static void OnMain(Action a) { main.BeginInvoke(a); } public static void OpenBack() { back.Start(false); } public static void TakeVideo(string f) { back.Take(f); }

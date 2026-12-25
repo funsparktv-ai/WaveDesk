@@ -1,6 +1,9 @@
 @echo off
 rem Builds WaveDesk and packs it into dist\WaveDesk-Setup.exe and dist\WaveDesk-Standalone.zip
+rem setup\make.cmd test also saves the desktop first and adds "Put my desktop back"
 cd /d "%~dp0.."
+set EXTRA=
+if /i "%~1"=="test" set EXTRA=/define:TEST
 call "%~dp0..\build.cmd" || exit /b 1
 set FW=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319
 if exist dist rd /s /q dist
@@ -18,8 +21,8 @@ md dist\zip & xcopy /e /i /q /y dist\app dist\zip\WaveDesk >nul || exit /b 1
 powershell -NoProfile -Command "$t=[IO.File]::ReadAllText('SETUP.md') -replace '\[(.+?)\]\((.+?)\)','$1 ($2)' -replace '\*\*','' -replace '`','' -replace '(?m)^#+ ','' -replace '\r?\n',[Environment]::NewLine; [IO.File]::WriteAllText((Join-Path $pwd 'dist\zip\WaveDesk\Read me first.txt'),$t); Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $pwd 'dist\zip'),(Join-Path $pwd 'dist\WaveDesk-Standalone.zip'),'Optimal',$false)" || exit /b 1
 rd /s /q dist\zip
 set REF=/r:"%FW%\System.IO.Compression.dll" /win32icon:icons\wavedesk.ico /win32manifest:setup\setup.manifest
-"%FW%\csc.exe" /nologo /target:winexe /optimize+ %REF% /out:dist\app\uninstall.exe setup\Setup.cs Look.cs || exit /b 1
+"%FW%\csc.exe" /nologo /target:winexe /optimize+ %EXTRA% %REF% /out:dist\app\uninstall.exe setup\Setup.cs Look.cs || exit /b 1
 powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory('dist\app','dist\pack.zip','Optimal',$false)" || exit /b 1
-"%FW%\csc.exe" /nologo /target:winexe /optimize+ %REF% /resource:dist\pack.zip,pack.zip /out:dist\WaveDesk-Setup.exe setup\Setup.cs Look.cs || exit /b 1
+"%FW%\csc.exe" /nologo /target:winexe /optimize+ %EXTRA% %REF% /resource:dist\pack.zip,pack.zip /out:dist\WaveDesk-Setup.exe setup\Setup.cs Look.cs || exit /b 1
 del dist\pack.zip
 echo Made dist\WaveDesk-Setup.exe and dist\WaveDesk-Standalone.zip

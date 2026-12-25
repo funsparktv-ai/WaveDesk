@@ -34,3 +34,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: setup-shots, path: shots }
+  revert:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: setup\make.cmd test
+        shell: cmd
+      - run: ./tests/revert.ps1
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: revert-shots, path: shots }

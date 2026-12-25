@@ -77,12 +77,12 @@ static class Sorter {
         if (known.Count == 0) { foreach (App a in now) known[a.Name] = true; Save(); return; }      // first run: everything here now counts as already sorted
         if (now.Count > 30) Heal(desktop, now);
         Dictionary<string, List<string>> put = new Dictionary<string, List<string>>(); bool changed = false;
-        foreach (string u in Directory.GetFiles(desktop, "*.url")) { string body = File.ReadAllText(u); if (body.Contains("steam://") || body.Contains("com.epicgames")) { string g = Path.Combine(desktop, "Games"); if (Directory.Exists(g) && !File.Exists(Path.Combine(g, Path.GetFileName(u)))) { File.Move(u, Path.Combine(g, Path.GetFileName(u))); Note(put, "Games", Path.GetFileNameWithoutExtension(u)); known[Path.GetFileNameWithoutExtension(u)] = true; changed = true; } } }
+        foreach (string u in Directory.GetFiles(desktop, "*.url")) { string body = File.ReadAllText(u); if (body.Contains("steam://") || body.Contains("com.epicgames")) { string g = Path.Combine(desktop, "Games"); if (Directory.Exists(g) && !File.Exists(Path.Combine(g, Path.GetFileName(u)))) { File.Move(u, Path.Combine(g, Path.GetFileName(u))); Moved(u, Path.Combine(g, Path.GetFileName(u))); Note(put, "Games", Path.GetFileNameWithoutExtension(u)); known[Path.GetFileNameWithoutExtension(u)] = true; changed = true; } } }
         foreach (App a in now) {
             if (known.ContainsKey(a.Name)) continue; known[a.Name] = true; changed = true; if (IsJunk(a) || Has(desktop, a.Name)) continue;
             string x, lnk = Shortcut(a.Name), to = Folder(a.Name, a.Id, out x) ?? Deeper(a.Name, lnk) ?? "Tools", home = Path.Combine(desktop, to); if (!Directory.Exists(home)) { if (!Cfg.On("folders.made", false)) continue; MakeFolder(desktop, to); }     // made when the first app for it turns up
             string safe = Safe(a.Name), dest = Path.Combine(home, safe + ".lnk"), left = Path.Combine(desktop, safe + ".lnk");
-            if (File.Exists(left)) File.Move(left, dest); else Running.Make("shell:AppsFolder\\" + a.Id, dest); Mine(dest, true); Note(put, to, a.Name);   // a shortcut the installer left on the desktop is moved in
+            if (File.Exists(left)) { File.Move(left, dest); Moved(left, dest); } else Running.Make("shell:AppsFolder\\" + a.Id, dest); Mine(dest, true); Note(put, to, a.Name);   // a shortcut the installer left on the desktop is moved in
         }
         if (changed) Save(); foreach (KeyValuePair<string, List<string>> p in put) lock (News) News.Enqueue((p.Value.Count > 3 ? p.Value.Count + " new apps" : string.Join(", ", p.Value.ToArray())) + " added to " + p.Key);
     }
@@ -96,6 +96,7 @@ static class Sorter {
         if (save) Save();
     }
     static string Own { get { return Path.Combine(Path.GetDirectoryName(file), "sorted-shortcuts.txt"); } }
+    static void Moved(string from, string to) { try { File.AppendAllText(Path.Combine(Path.GetDirectoryName(Own), "moved-shortcuts.txt"), to + "\t" + from + "\r\n"); } catch (Exception e) { Program.Log(e); } }      // so uninstalling can put them back on the desktop instead of deleting them
     static void Mine(string f, bool add) { List<string> l = new List<string>(File.Exists(Own) ? File.ReadAllLines(Own) : new string[0]); l.Remove(f); if (add) l.Add(f); File.WriteAllLines(Own, l.ToArray()); }
     static void Note(Dictionary<string, List<string>> m, string k, string v) { List<string> l; if (!m.TryGetValue(k, out l)) m[k] = l = new List<string>(); l.Add(v); }
     static bool IsJunk(App a) { string n = a.Name.ToLowerInvariant(); if (a.Id.Contains("://") && !a.Id.StartsWith("steam://")) return true; foreach (string j in Junk) if (n.Contains(j)) return true; return false; }
