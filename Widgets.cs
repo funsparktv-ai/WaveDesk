@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
 
@@ -11,7 +12,7 @@ class Widget {
     public string Type, Size = "S", Tint = "glass", Accent = "white"; public int Col, Row; public readonly Dictionary<string, string> O = new Dictionary<string, string>();
     public float X = -1, Y; public Bitmap Pic; public bool Hot; public float Show = 1, Lift; public string Key = ""; public Catch Hit; public bool Drag; public Point Grab;
     public int CW { get { return Size == "S" || Size == "V" ? 1 : 2; } } public int CH { get { return Size == "L" || Size == "V" ? 2 : 1; } }
-    public int W { get { return CW * STEP - GAP; } } public int H { get { return CH * STEP - GAP; } }
+    public int W { get { return Type == "search" ? 420 : CW * STEP - GAP; } } public int H { get { return Type == "search" ? 46 : CH * STEP - GAP; } }
     public string Opt(string k, string d) { string v; return O.TryGetValue(k, out v) && v != "" ? v : d; }
     public string Look { get { string s = Size + Tint + Accent + (Hot ? "*" : ""); foreach (KeyValuePair<string, string> p in O) s += "|" + p.Key + "=" + p.Value; return s; } }
 
@@ -57,13 +58,37 @@ partial class Wall {
     public void OpenBoard(string dir, IntPtr parent, int dockTop) {
         under = parent; file = Path.Combine(dir, "widgets.txt"); cols = Math.Max(1, (w - 40 + Widget.GAP) / Widget.STEP); rows = Math.Max(1, (dockTop - 44 + Widget.GAP) / Widget.STEP); ox = (w - (cols * Widget.STEP - Widget.GAP)) / 2; oy = 36;
         string was = FileOf("Before the last switch"); if (File.Exists(was)) try { Directory.CreateDirectory(Past); File.Move(was, Path.Combine(Past, "00000000000000000.txt")); } catch { }     // older versions kept one step under this name
-        if (File.Exists(file)) foreach (string l in File.ReadAllLines(file)) { Widget x = Widget.Parse(l); if (x != null && Board.Count < MAXW) { if (!Fits(x, x.Col, x.Row)) { if (!Place(x)) continue; } Board.Add(x); } } else Reset();
-        int late = 0; foreach (Widget x in Board) { Hook(x); if (Motion.On) x.Show = -0.35f - 0.16f * late++; } dirty = true;      // one after another when WaveDesk opens
+        if (Cfg.On("search.bar", false)) bar = NewBar();
+        if (File.Exists(file)) foreach (string l in File.ReadAllLines(file)) { Widget x = Widget.Parse(l); if (x != null && Board.Count < Most) { if (!Put(x)) continue; Board.Add(x); } } else Reset();
+        int late = 0; if (bar != null) Hook(bar); foreach (Widget x in Board) { Hook(x); if (Motion.On) x.Show = -0.35f - 0.16f * late++; } dirty = true;      // one after another when WaveDesk opens
+    }
+    // ---- "Don't lock widgets": a widget stays where you drop it, kept as "at" in its options. Its place on the grid is remembered too, for when the lock comes back.
+    static bool Loose { get { return Cfg.On("widgets.free", false); } }
+    PointF Home(Widget x) {
+        float px, py; string at = Loose ? (x.Type == "search" ? Cfg.Get("search.at", "") : x.Opt("at", "")) : ""; string[] p = at.Split(','); if (p.Length == 2 && float.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out px) && float.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out py)) return Keep(x, px, py);
+        return x.Type == "search" ? new PointF((w - x.W) / 2, oy) : new PointF(ox + x.Col * Widget.STEP, oy + x.Row * Widget.STEP);
+    }
+    PointF Keep(Widget x, float px, float py) { Rectangle wa = Screen.PrimaryScreen.WorkingArea; return new PointF(Math.Max(0, Math.Min(w - x.W, px)), Math.Max(0, Math.Min(wa.Bottom - x.H, py))); }
+    bool Put(Widget x) { return (Loose && x.Opt("at", "") != "") || Fits(x, x.Col, x.Row) || Place(x); }
+    public void SetLoose(bool on) {
+        if (on == Loose) return; if (!on) Remember(); Cfg.Set("widgets.free", on); if (!on) {      // back on the grid: everyone goes to the closest free place
+            List<Widget> all = new List<Widget>(Board); Board.Clear(); List<Widget> lost = new List<Widget>(); foreach (Widget x in all) { x.O.Remove("at"); if (Close(x)) Board.Add(x); else lost.Add(x); } foreach (Widget x in lost) { Board.Add(x); Drop(x); } if (lost.Count > 0) Program.Offer(lost.Count == 1 ? "1 widget had no room" : lost.Count + " widgets had no room"); }
+        if (bar != null) { bar.Hit.Dragging = on ? Pull(bar) : null; } Sliding = true; dirty = true; Save();
+    }
+    bool Close(Widget x) {
+        double best = 1e18; int bc = -1, br = 0; for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) if (Fits(x, c, r)) { double d = Math.Pow(ox + c * Widget.STEP - x.X, 2) + Math.Pow(oy + r * Widget.STEP - x.Y, 2); if (d < best) { best = d; bc = c; br = r; } } if (bc < 0) return false; x.Col = bc; x.Row = br; return true;
+    }
+    // ---- the search bar on the desktop: drawn and moved like a widget, but not part of layouts
+    Widget bar; int Most { get { return bar == null ? MAXW : MAXW - 1; } } static Widget NewBar() { Widget b = new Widget(); b.Type = "search"; b.Tint = "glass"; b.Accent = "white"; return b; }
+    IEnumerable<Widget> Everything() { foreach (Widget x in Board.ToArray()) yield return x; if (bar != null) yield return bar; }
+    public bool SetBar(bool on) {
+        if (on == (bar != null)) return true; if (on && Board.Count >= MAXW) return false; Cfg.Set("search.bar", on); if (!on) { Widget old = bar; bar = null; Board.Add(old); Drop(old); return true; }
+        bar = NewBar(); if (Motion.On) bar.Show = 0; Hook(bar); if (!Loose) foreach (Widget x in Board.ToArray()) if (!Fits(x, x.Col, x.Row)) Close(x); Sliding = true; dirty = true; Save(); return true;
     }
     public void Reset() {   // the starting layout: widgets on both sides, the middle left open
         if (Board.Count > 0) Remember(); foreach (Widget x in Board.ToArray()) Drop(x); int r = cols - 2;
         string[] start = { "clock|S|0|0|glass|white|", "calendar|S|1|0|glass|pink|", "weather|M|0|1|glass|yellow|", "system|M|0|2|glass|white|", "countdown|M|" + r + "|0|glass|white|", "music|M|" + r + "|1|glass|white|", "todo|M|" + r + "|2|glass|white|" };
-        foreach (string s in start) { Widget x = Widget.Parse(s); if (Fits(x, x.Col, x.Row) || Place(x)) { Board.Add(x); if (Motion.On) x.Show = -0.12f * Board.Count; if (under != IntPtr.Zero) Hook(x); } } Save(); if (UndoCount > 0) Program.Offer("Widgets reset");
+        foreach (string s in start) { Widget x = Widget.Parse(s); if (Put(x)) { Board.Add(x); if (Motion.On) x.Show = -0.12f * Board.Count; if (under != IntPtr.Zero) Hook(x); } } Save(); if (UndoCount > 0) Program.Offer("Widgets reset");
     }
     // ---- saved layouts: one small file each
     string Shelf { get { return Path.Combine(Path.GetDirectoryName(file), "layouts"); } }
@@ -89,19 +114,24 @@ partial class Wall {
     void Show(List<Widget> want) {
         List<Widget> old = new List<Widget>(Board); Dictionary<Widget, PointF> from = new Dictionary<Widget, PointF>();
         foreach (Widget x in want) { Widget o = old.Find(delegate(Widget q) { return q.Type == x.Type; }); if (o != null) { from[x] = new PointF(o.X, o.Y); old.Remove(o); } }     // the same kind of widget glides to its new place
-        foreach (Widget x in Board.ToArray()) Drop(x, old.Contains(x)); foreach (Widget x in want) { if (Board.Count >= MAXW || (!Fits(x, x.Col, x.Row) && !Place(x))) continue; Board.Add(x); Hook(x); PointF p; if (from.TryGetValue(x, out p)) { x.X = p.X; x.Y = p.Y; } else if (Motion.On) x.Show = -0.1f; }
+        foreach (Widget x in Board.ToArray()) Drop(x, old.Contains(x)); foreach (Widget x in want) { if (Board.Count >= Most || !Put(x)) continue; Board.Add(x); Hook(x); PointF p; if (from.TryGetValue(x, out p)) { x.X = p.X; x.Y = p.Y; } else if (Motion.On) x.Show = -0.1f; }
         Sliding = true; dirty = true; Save();
     }
     void Hook(Widget x) {
-        x.X = ox + x.Col * Widget.STEP; x.Y = oy + x.Row * Widget.STEP; x.Hit = new Catch("WaveDesk widget", under, false);
-        x.Hit.Hit = delegate(Point p, bool right) { if (right) WidgetMenu(x); else Faces.Click(x, p); };
+        PointF h = Home(x); x.X = h.X; x.Y = h.Y; x.Hit = new Catch("WaveDesk widget", under, false);
+        x.Hit.Hit = delegate(Point p, bool right) { if (right && x == bar) BarMenu(); else if (right) WidgetMenu(x); else Faces.Click(x, p); };
         x.Hit.Hovered = delegate(bool on) { x.Hot = on; second = -1; };
-        x.Hit.Dragging = delegate(Point s) { if (!x.Drag) { x.Drag = true; x.Grab = new Point(s.X - (int)x.X, s.Y - (int)x.Y); Board.Remove(x); Board.Add(x); } x.X = s.X - x.Grab.X; x.Y = s.Y - x.Grab.Y; Sliding = true; dirty = true; };
+        x.Hit.Dragging = x != bar || Loose ? Pull(x) : null;
         x.Hit.DragDone = delegate { x.Drag = false; Land(x); }; x.Hit.Place(new Rectangle((int)x.X, (int)x.Y, x.W, x.H));
     }
-    bool Fits(Widget x, int c, int r) { if (c < 0 || r < 0 || c + x.CW > cols || r + x.CH > rows) return false; foreach (Widget o in Board) if (o != x && c < o.Col + o.CW && o.Col < c + x.CW && r < o.Row + o.CH && o.Row < r + x.CH) return false; return true; }
+    Action<Point> Pull(Widget x) { return delegate(Point s) { if (!x.Drag) { x.Drag = true; x.Grab = new Point(s.X - (int)x.X, s.Y - (int)x.Y); if (x != bar) { Board.Remove(x); Board.Add(x); } } x.X = s.X - x.Grab.X; x.Y = s.Y - x.Grab.Y; Sliding = true; dirty = true; }; }
+    void BarMenu() { ContextMenuStrip m = Menus.New(); Menus.Add(m, "Open search", Program.OpenSearch); Menus.Add(m, "Hide the search bar", delegate { SetBar(false); }); Menus.Add(m, "WaveDesk settings", Program.OpenSettings); Menus.Pop(m); }
+    static bool Cross(float ax, float ay, Widget a, PointF b, Widget o) { return ax < b.X + o.W && b.X < ax + a.W && ay < b.Y + o.H && b.Y < ay + a.H; }
+    bool Fits(Widget x, int c, int r) { if (c < 0 || r < 0 || c + x.CW > cols || r + x.CH > rows) return false; float px = ox + c * Widget.STEP, py = oy + r * Widget.STEP; if (bar != null && Cross(px, py, x, Home(bar), bar)) return false; if (Loose) { foreach (Widget o in Board) if (o != x && Cross(px, py, x, Home(o), o)) return false; return true; } foreach (Widget o in Board) if (o != x && c < o.Col + o.CW && o.Col < c + x.CW && r < o.Row + o.CH && o.Row < r + x.CH) return false; return true; }
     bool Place(Widget x) { for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) if (Fits(x, c, r)) { x.Col = c; x.Row = r; return true; } return false; }
     void Land(Widget x) {   // snap to the nearest free spot, or trade places with a widget of the same size
+        Program.Did("widget"); if (Loose) {      // not locked: it stays right here
+            PointF k = Keep(x, x.X, x.Y); string at = ((int)Math.Round(k.X)).ToString() + "," + ((int)Math.Round(k.Y)).ToString(); if (x == bar) Cfg.Set("search.at", at); else { x.O["at"] = at; x.Col = Math.Max(0, Math.Min(cols - x.CW, (int)Math.Round((k.X - ox) / Widget.STEP))); x.Row = Math.Max(0, Math.Min(rows - x.CH, (int)Math.Round((k.Y - oy) / Widget.STEP))); } Sliding = true; dirty = true; Save(); return; }
         int c = Math.Max(0, Math.Min(cols - x.CW, (int)Math.Round((x.X - ox) / Widget.STEP))), r = Math.Max(0, Math.Min(rows - x.CH, (int)Math.Round((x.Y - oy) / Widget.STEP)));
         if (!Fits(x, c, r)) {
             Widget swap = null; foreach (Widget o in Board) if (o != x && o.Col == c && o.Row == r && o.Size == x.Size) swap = o;
@@ -113,15 +143,15 @@ partial class Wall {
     public void Save() { List<string> o = new List<string>(); foreach (Widget x in Board) o.Add(x.Line()); try { File.WriteAllLines(file, o.ToArray()); } catch (Exception e) { Program.Log(e); } }
     public void Changed(Widget x) { x.Key = ""; dirty = true; Save(); }
     public bool Resize(Widget x, string size) {
-        string was = x.Size; int c = x.Col, r = x.Row; x.Size = size; if (!Fits(x, c, r)) { bool ok = false; for (int dc = 0; dc >= -1 && !ok; dc--) for (int dr = 0; dr >= -1 && !ok; dr--) if (Fits(x, c + dc, r + dr)) { x.Col = c + dc; x.Row = r + dr; ok = true; } if (!ok && !Place(x)) { x.Size = was; return false; } }
+        string was = x.Size; int c = x.Col, r = x.Row; x.Size = size; if (!(Loose && x.Opt("at", "") != "") && !Fits(x, c, r)) { bool ok = false; for (int dc = 0; dc >= -1 && !ok; dc--) for (int dr = 0; dr >= -1 && !ok; dr--) if (Fits(x, c + dc, r + dr)) { x.Col = c + dc; x.Row = r + dr; ok = true; } if (!ok && !Place(x)) { x.Size = was; return false; } }
         if (x.Pic != null) { x.Pic.Dispose(); x.Pic = null; } if (Motion.On) x.Show = 0.45f; Sliding = true; Changed(x); return true;
     }
     public Widget Add(string type) {
-        if (Board.Count >= MAXW) return null; Widget x = new Widget(); x.Type = type; x.Size = x.Info.Start; if (type == "photo") x.Tint = "dark"; if (!Place(x)) { x.Size = "S"; if (!Place(x)) return null; } Board.Add(x); Hook(x); if (Motion.On) x.Show = 0; Changed(x); return x;
+        if (Board.Count >= Most) return null; Widget x = new Widget(); x.Type = type; x.Size = x.Info.Start; if (type == "photo") x.Tint = "dark"; if (!Place(x)) { x.Size = "S"; if (!Place(x)) return null; } Board.Add(x); Hook(x); if (Motion.On) x.Show = 0; Changed(x); return x;
     }
     readonly List<Widget> leaving = new List<Widget>(); double tiled;
     public void Drop(Widget x) { Drop(x, true); }
-    void Drop(Widget x, bool seen) { Board.Remove(x); if (seen && x.Pic != null && Motion.On && leaving.Count < 6) { Widget o = new Widget(); o.Type = x.Type; o.Size = x.Size; o.Tint = x.Tint; o.X = x.X; o.Y = x.Y; o.Pic = x.Pic; x.Pic = null; leaving.Add(o); } if (x.Hit != null) { Catch h = x.Hit; x.Hit = null; h.Place(Rectangle.Empty); h.BeginInvoke((MethodInvoker)delegate { h.Dispose(); }); } if (x.Pic != null) { x.Pic.Dispose(); x.Pic = null; } dirty = true; if (file != null) Save(); }
+    void Drop(Widget x, bool seen) { Board.Remove(x); if (seen && x.Pic != null && Motion.On && leaving.Count < 6) { Widget o = new Widget(); o.Type = x.Type; o.Size = x.Size; o.Tint = x.Tint; o.X = x.X; o.Y = x.Y; o.Pic = x.Pic; x.Pic = null; leaving.Add(o); } if (x.Hit != null) { Catch h = x.Hit; x.Hit = null; h.Place(Rectangle.Empty); h.BeginInvoke((MethodInvoker)delegate { h.Dispose(); }); } if (x.Pic != null) { x.Pic.Dispose(); x.Pic = null; } dirty = true; if (file != null && x.Type != "search") Save(); }
 
     void WidgetMenu(Widget x) {
         ContextMenuStrip m = Menus.New(); Menus.Add(m, "Edit " + x.Info.Name.ToLowerInvariant(), delegate { Program.EditWidget(x); }); ToolStripMenuItem z = Menus.Sub(m, "Size"), t = Menus.Sub(m, "Colour");
@@ -141,17 +171,17 @@ partial class Wall {
     void DrawTiles() {
         DateTime d = DateTime.Now; second = d.Second; seenMedia = Media.Version; seenWeather = Weather.Version; seenTodo = Todo.Version; seenChannel = Channel.Version; seenInsta = Insta.Version; seenArt = Art.Version;
         bool all = dirty || board == null, slide = false; dirty = false; double clock2 = Motion.Now; float dt = (float)Math.Min(0.05, clock2 - tiled); tiled = clock2; Faces.Moving = false; Rectangle part = Rectangle.Empty;     // part: the only area that needs new pixels
-        foreach (Widget x in Board) {
+        foreach (Widget x in Everything()) {
             string k = x.Look + Faces.State(x, d); if (k != x.Key || x.Pic == null) { x.Key = k; Rectangle at = new Rectangle((int)Math.Round(x.X), (int)Math.Round(x.Y), x.W, x.H); part = part.IsEmpty ? at : Rectangle.Union(part, at); if (x.Pic == null) x.Pic = new Bitmap(x.W, x.H, PixelFormat.Format32bppArgb); try { Faces.Draw(x, d); } catch (Exception e) { Program.Log(e); } }
             if (x.Show < 1) { x.Show = Motion.On ? Math.Min(1, x.Show + dt / 0.36f) : 1; slide = all = true; } float up = x.Drag ? 1 : 0; if (Math.Abs(up - x.Lift) > 0.01f) { x.Lift += (up - x.Lift) * Math.Min(1, dt * 14); all = true; if (!x.Drag) slide = true; } else x.Lift = up;
-            if (x.Drag) { slide = all = true; continue; } float tx = ox + x.Col * Widget.STEP, ty = oy + x.Row * Widget.STEP, dx = tx - x.X, dy = ty - x.Y; if (dx == 0 && dy == 0) { if (x.Hit != null) x.Hit.Place(new Rectangle((int)tx, (int)ty, x.W, x.H)); continue; }
+            if (x.Drag) { slide = all = true; continue; } PointF ho = Home(x); float tx = ho.X, ty = ho.Y, dx = tx - x.X, dy = ty - x.Y; if (dx == 0 && dy == 0) { if (x.Hit != null) x.Hit.Place(new Rectangle((int)tx, (int)ty, x.W, x.H)); continue; }
             all = true; if (Math.Abs(dx) + Math.Abs(dy) < 1) { x.X = tx; x.Y = ty; } else { x.X += dx * 0.26f; x.Y += dy * 0.26f; } slide = true;
         }
         for (int i = leaving.Count - 1; i >= 0; i--) { Widget o = leaving[i]; o.Show -= dt / 0.20f; all = slide = true; if (o.Show <= 0) { o.Pic.Dispose(); leaving.RemoveAt(i); } }
         Sliding = slide; if (!all && part.IsEmpty) return; if (board == null) board = new Bitmap(TW, TH, PixelFormat.Format32bppArgb);
         if (all) part = new Rectangle(0, 0, TW, TH); else part.Intersect(new Rectangle(0, 0, TW, TH));
-        using (Graphics g = Graphics.FromImage(board)) { g.SetClip(part); g.Clear(Color.Transparent); foreach (Widget x in Board) Stamp(g, x, part, false); foreach (Widget x in leaving) Stamp(g, x, part, true); }
-        for (int i = 0; i < MAXW; i++) { int gone = i - Board.Count; Widget x = gone < 0 ? Board[i] : gone < leaving.Count ? leaving[gone] : null; SetGlass(i, x == null || x.Tint == "none" ? RectangleF.Empty : Place(x, gone >= 0)); float[] q = Widget.TintOf(x == null ? "" : x.Tint); for (int j = 0; j < 4; j++) c[92 + i * 4 + j] = q[j]; }
+        using (Graphics g = Graphics.FromImage(board)) { g.SetClip(part); g.Clear(Color.Transparent); foreach (Widget x in Everything()) Stamp(g, x, part, false); foreach (Widget x in leaving) Stamp(g, x, part, true); }
+        for (int i = 0; i < MAXW; i++) { int gone = i - Board.Count; Widget x = bar != null && i == MAXW - 1 ? bar : gone < 0 ? Board[i] : gone < leaving.Count ? leaving[gone] : null; if (x == bar) gone = -1; SetGlass(i, x == null || x.Tint == "none" ? RectangleF.Empty : Place(x, gone >= 0)); float[] q = Widget.TintOf(x == null ? "" : x.Tint); for (int j = 0; j < 4; j++) c[92 + i * 4 + j] = q[j]; }
         c[11] = Math.Min(MAXW, Board.Count + leaving.Count); gpu.SetClock(board, part);     // when nothing moved, only the changed part is sent
     }
 }

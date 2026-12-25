@@ -15,7 +15,7 @@ static class Update {
     const string ASK = "https://api.github.com/repos/funsparktv-ai/WaveDesk/releases/latest", FROM = "https://github.com/funsparktv-ai/WaveDesk/releases/download/", FILE = "WaveDesk-Setup.exe"; public const string PAGE = "https://github.com/funsparktv-ai/WaveDesk/releases/latest";
     public enum Step { Idle, Looking, Newest, Ready, Loading, Installing, Failed }
     public static volatile Step At = Step.Idle; public static volatile int Done, Version; public static string Problem = "", Latest = "", Size = ""; public static List<string> Notes = new List<string>();
-    static string url = "", hash = "", dir = ""; static long bytes; static volatile bool stop; static DateTime first = DateTime.MaxValue; static bool shown;
+    static string url = "", hash = "", dir = ""; static long bytes; static volatile bool stop; static DateTime first = DateTime.MaxValue; static bool shown; static string since = "";      // the version before this one, right after an update
     public static readonly string Mine = Plain(System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
     static void Now(Step s) { At = s; Version++; } static void Fail(string s) { Problem = s; Now(Step.Failed); }
 
@@ -27,11 +27,12 @@ static class Update {
 
     // Starting: say so once after an update, and clear away the installer it used
     public static void Start(string d) {
-        dir = d.TrimEnd('\\'); first = DateTime.UtcNow.AddSeconds(40); string was = Cfg.Get("version", ""); if (was != Mine) { Cfg.Set("version", Mine); if (Newer(Mine, was)) Program.Say("Updated to WaveDesk " + Mine); }
+        dir = d.TrimEnd('\\'); first = DateTime.UtcNow.AddSeconds(40); string was = Cfg.Get("version", ""); if (was != Mine) { Cfg.Set("version", Mine); if (Newer(Mine, was)) { since = was; } }
         try { foreach (string f in Directory.GetFiles(Path.GetTempPath(), "WaveDesk-Setup-*.exe")) File.Delete(f); } catch { }
     }
     // Once a day. calm: the desktop is showing and nothing else is going on
     public static void Tick(bool calm) {
+        if (since != "" && calm && DateTime.UtcNow > first.AddSeconds(-34)) { string w = since; since = ""; if (!Program.OpenNews(w)) Program.Say("Updated to WaveDesk " + Mine); return; }
         if (DateTime.UtcNow < first || !Cfg.On("update.look", true) || File.Exists(Path.Combine(dir, "WaveDesk.cs"))) return;
         long at; long.TryParse(Cfg.Get("update.at", "0"), out at); long now = DateTime.UtcNow.Ticks; if (At == Step.Idle && Math.Abs(now - at) > TimeSpan.TicksPerDay) { Cfg.Set("update.at", now.ToString()); Look(false); return; }
         if (At != Step.Ready || shown || !calm) return; string[] l = Cfg.Get("update.later", "").Split('|'); long till; if (l.Length == 2 && l[0] == Latest && long.TryParse(l[1], out till) && now < till) { shown = true; return; }
@@ -92,7 +93,7 @@ class UpdateWindow : GlassWindow {
         } else if (s == Update.Step.Failed) {
             TextIn(g, Update.Problem, new RectangleF(20, 50, W - 40, 26), 14, false, 230, StringAlignment.Near); TextIn(g, "WaveDesk still works as before", new RectangleF(20, 74, W - 40, 22), 13, false, 170, StringAlignment.Near); Button(g, new Rectangle(W - 130, y, 110, 34), "Try again", true, delegate { if (Update.Latest != "" && Update.Newer(Update.Latest, Update.Mine)) Update.Get(); else Update.Look(true); }); Button(g, new Rectangle(W - 290, y, 152, 34), "Open the web page", false, delegate { Hide(); Program.OpenPage(Update.PAGE); });
         } else {
-            bool wait = s == Update.Step.Looking; TextIn(g, wait ? "Asking GitHub for the newest version\u2026" : "You have the newest version", new RectangleF(20, 50, W - 40, 26), 14, false, 230, StringAlignment.Near); TextIn(g, "WaveDesk " + Update.Mine, new RectangleF(20, 74, W - 40, 22), 13, false, 170, StringAlignment.Near); if (!wait) Button(g, new Rectangle(W - 102, y, 82, 34), "Done", true, Hide);
+            bool wait = s == Update.Step.Looking; TextIn(g, wait ? "Asking GitHub for the newest version\u2026" : "You have the newest version", new RectangleF(20, 50, W - 40, 26), 14, false, 230, StringAlignment.Near); TextIn(g, "WaveDesk " + Update.Mine, new RectangleF(20, 74, W - 40, 22), 13, false, 170, StringAlignment.Near); if (!wait) { Button(g, new Rectangle(W - 102, y, 82, 34), "Done", true, Hide); Quiet(g, new Rectangle(12, y, 108, 34), "What's new", delegate { Hide(); Program.OpenNews(""); }); }
         }
     }
     protected override void Key(Keys k, bool ctrl) { if (k == Keys.Escape) { if (Update.At == Update.Step.Ready) Later(); else if (Update.At != Update.Step.Installing) Hide(); } if (k == Keys.Enter && Update.At == Update.Step.Ready) Update.Get(); }

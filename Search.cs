@@ -39,6 +39,7 @@ class Search : GlassWindow {
     static object Get(object o, string m, BindingFlags f) { return o.GetType().InvokeMember(m, f, null, o, null); }
 
     public void Start(string title, Action<Entry> picker) {
+        if (picker == null) Program.Did("search");
         if (Open) { Hide(); return; } Load(desktop); q = ""; sel = 0; pick = picker; pickTitle = title; Find(); Size();
     }
     public void Fill(string s) { q = s; Find(); Size(); }

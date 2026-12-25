@@ -142,7 +142,7 @@ abstract class GlassWindow : NativeWindow {
     protected void Head(Graphics g, string title) {
         using (Font f = Look.Title(20)) using (Brush b = new SolidBrush(Look.Ink)) g.DrawString(title, f, b, 20, 17); Rectangle x = new Rectangle(W - 44, 16, 28, 28); float hx = Hot(x); if (hx > 0.01f) Fill(g, x, 8, Color.FromArgb((int)(255 * hx), Look.Lit)); Glyph(g, "\uE711", x, 11, Over(x) ? 255 : 180); Click(x, delegate { Hide(); });
     }
-    protected void Step(Graphics g, int n) { TextIn(g, "Step " + n + " of 4", new RectangleF(W - 240, 17, 104, 26), 13, false, 180, StringAlignment.Far); }
+    protected void Step(Graphics g, int n) { TextIn(g, "Step " + n + " of 3", new RectangleF(W - 240, 17, 104, 26), 13, false, 180, StringAlignment.Far); }
     protected void Switch(Graphics g, float x, float y, bool on) { float k = Glide("s" + (int)x + "." + (int)y, on ? 1 : 0), wide = 14 + 5 * 4 * k * (1 - k); RectangleF t = new RectangleF(x, y, 36, 20); Fill(g, t, 10, Mix(Look.Track, Accent, k)); Fill(g, new RectangleF(t.X + 3 + 16 * k - (wide - 14) / 2, t.Y + 3, wide, 14), 7, Mix(Look.Dim, Look.Dark, k)); }      // the knob stretches a little on its way
     protected void Toggle(Graphics g, int x, int y, int w, string label, bool on, Action<bool> set) {
         Rectangle all = new Rectangle(x, y, w, 36); float ha = Hot(all); if (ha > 0.01f) Fill(g, all, 8, Color.FromArgb((int)(12 * ha), 255, 255, 255)); TextIn(g, label, new RectangleF(x + 8, y, w - 60, 36), 14, false, 255, StringAlignment.Near); Switch(g, x + w - 44, y + 8, on); Click(all, delegate { set(!on); Redraw(); });

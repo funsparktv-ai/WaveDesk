@@ -520,7 +520,7 @@ class Dock {
     void Follow(Point s, double dt) { grab *= (float)Math.Exp(-dt * 14); carryX = Math.Max(Slot(0) - 20, Math.Min(Slot(items.Count - 1) + 20, s.X - win.X - grab)); }      // it also moves right under the mouse
     void Drop() {
         missed = false; if (carry < 0) return; carry = -1; quiet = true; left = Cursor.Position; List<string> n = new List<string>(); foreach (Item i in items) n.Add(i.Name); string now = string.Join("|", n.ToArray());
-        if (now != string.Join("|", Names().ToArray())) { Cfg.Set("dock.order", now); signature = ICON + "|" + now; } Program.DockTouched();
+        if (now != string.Join("|", Names().ToArray())) { Cfg.Set("dock.order", now); signature = ICON + "|" + now; Program.Did("dock"); } Program.DockTouched();
     }
     bool Slide(double dt) {      // true while an icon is held or still on its way
         if (carry >= 0) { int to = Math.Max(0, Math.Min(items.Count - 1, (int)Math.Round((carryX - Slot(0)) / (ICON + GAP)))); while (to != carry) { int by = to > carry ? 1 : -1; Item a = items[carry]; items[carry] = items[carry + by]; items[carry].Off += by * (ICON + GAP); items[carry + by] = a; carry += by; } }
@@ -852,6 +852,7 @@ static class Program {
     static bool CanGoBack { get { return File.Exists(Path.Combine(dir, "before\\icons.txt")) && File.Exists(Path.Combine(dir, "uninstall.exe")); } }
     static void GoBack() { Process.Start(new ProcessStartInfo(Path.Combine(dir, "uninstall.exe"), "/revert") { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() }); }
     public static void RightClick(Point p) {      // a right-click on the empty desktop
+        Did("menu");
         ContextMenuStrip m = Menus.New(); ToolStripMenuItem b = Menus.Sub(m, "Background"); foreach (Back.Kind k0 in Back.All) { Back.Kind k = k0; if ((k.Id == "picture" || k.Id == "video") && !File.Exists(Cfg.Get("bg." + k.Id, ""))) continue; Menus.AddTo(b, (k.Id == Back.Id ? "\u2022 " : "") + k.Name, delegate { UseBackground(k.Id); }); } Menus.AddTo(b, "More\u2026", OpenBack);
         Menus.Add(m, Music.On ? "Turn music off" : "Turn music on", delegate { Music.On = !Music.On; }); Menus.Add(m, "Add a widget", OpenGallery); ToolStripMenuItem l = Menus.Sub(m, "Layouts"); foreach (Sets.Set s0 in Sets.All) { Sets.Set s = s0; Menus.AddTo(l, (wall.Showing(s) ? "\u2022 " : "") + s.Name, delegate { wall.Use(s); }); } if (wall.Layouts().Count > 0) l.DropDownItems.Add(new ToolStripSeparator()); foreach (string n0 in wall.Layouts()) { string n = n0; Menus.AddTo(l, (wall.Showing(n) ? "\u2022 " : "") + n, delegate { wall.UseLayout(n); }); } l.DropDownItems.Add(new ToolStripSeparator()); if (wall.UndoCount > 0) Menus.AddTo(l, "Undo last change", wall.Undo); Menus.AddTo(l, "Save or manage\u2026", OpenLayouts); Menus.Add(m, "To-do list", OpenTodo);
         m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "Open desktop folder", delegate { Shell(desktop); }); Menus.Add(m, "Display settings", delegate { Shell("ms-settings:display"); }); m.Items.Add(new ToolStripSeparator()); Menus.Add(m, "WaveDesk settings", OpenSettings); if (CanGoBack) Menus.Add(m, "Put my desktop back\u2026", GoBack); Menus.Add(m, "Windows menu", delegate { DeskMenu.Windows(p); }); Menus.Pop(m);
@@ -865,7 +866,10 @@ static class Program {
     static Size size; static bool dockMoving, awake; static int weatherSeen, waited;
     public static void OpenGame() { game.Start(); } public static void OpenSettings() { settings.Start(); } public static void OpenTodo() { todo.Start(); } 
     public static void EditWidget(Widget w) { editor.Edit(w); } public static void OpenGallery() { gallery.Start(); } public static void OpenLayouts() { layouts.Start(); } public static Wall Desk { get { return wall; } } public static void Changed(Widget w) { wall.Changed(w); } public static bool Resize(Widget w, string s) { return wall.Resize(w, s); } public static void Drop(Widget w) { wall.Remove(w); } public static void ResetWidgets() { wall.Reset(); }
-    public static void OpenGuide() { guide.Start(false); } public static void LastStep() { guide.Start(true); } public static void OpenSystem() { system.Start(); }
+    public static void OpenGuide() { guide.Start(false); } public static void LastStep() { OnMain(OpenTour); }
+    static TourWindow tour; static NewsWindow news; public static void OpenTour() { if (tour == null) tour = new TourWindow(); tour.Start(); } public static void Did(string what) { if (tour != null) tour.Did(what); }
+    public static bool OpenNews(string since) { if (news == null) news = new NewsWindow(dir); return news.Start(since); }
+    public static void OpenSystem() { system.Start(); }
     public static bool Clicked; public static void OpenSearch() { search.Start(null, null); }
     public static void Offer(string s) { if (toast != null) toast.Show(s); }
     public static void HoldPanel(string f, Rectangle r) { N.GetAsyncKeyState(1); if (panel.Open && panel.Held && panel.Folder == f) { panel.Close(); return; } if (!panel.Open || panel.Folder != f) panel.Show(f, r); panel.Held = true; }
@@ -876,7 +880,7 @@ static class Program {
     public static void Bench() { wall.Bench(dir); }
     public static void Report() {   // tests, only with --awake: write down what is playing, and take in a video named in test-video.txt
         if (!awake) return; string ts = Path.Combine(dir, "test-set.txt"); if (File.Exists(ts)) { string sn = File.ReadAllText(ts).Trim(); File.Delete(ts); foreach (Sets.Set q in Sets.All) if (q.Name == sn) wall.Use(q); } string v = Path.Combine(dir, "test-video.txt"); if (File.Exists(v)) { string f = File.ReadAllText(v).Trim(); File.Delete(v); TakeVideo(f); }
-        File.WriteAllText(Path.Combine(dir, "test-state.txt"), "background " + Back.Id + ", software " + wall.Software + " still " + Still + " pause " + soft + " ms, " + wall.About + ", music " + Music.On + " at " + Music.Time.ToString("0.0") + " s, level " + Music.Level.ToString("0.000") + ", from video " + Music.FromVideo + ", busy " + Back.Busy + " " + Back.Done + "%, status: " + Back.Status + Music.Status + "\r\nheld " + dock.Held + "\r\n" + dock.Order);
+        File.WriteAllText(Path.Combine(dir, "test-state.txt"), "background " + Back.Id + ", software " + wall.Software + " still " + Still + " pause " + soft + " ms, " + wall.About + ", music " + Music.On + " at " + Music.Time.ToString("0.0") + " s, level " + Music.Level.ToString("0.000") + ", from video " + Music.FromVideo + ", busy " + Back.Busy + " " + Back.Done + "%, status: " + Back.Status + Music.Status + "\r\ntour " + (tour == null ? "closed" : tour.Where) + "\r\nheld " + dock.Held + "\r\n" + dock.Order);
     }
     public static void DockMenu() { dock.TestMenu(); }
     public static void Shot() {   // WaveDesk's own picture of itself: wallpaper, dock, tiles and any open WaveDesk window

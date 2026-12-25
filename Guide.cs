@@ -39,7 +39,7 @@ class Guide : GlassWindow {
     protected override void Draw(Graphics g) {
         Head(g, "How it works"); if (last) Step(g, 4); int y = 62; Row(g, y, "\uE721", "Search", "The magnifier in the dock, or these keys"); if (Program.HotkeyName.Length < 20) Keys2(g, W - 22, y + 8, Program.HotkeyName); Row(g, y += 50, "\uE8B7", "Dock", "Hold an icon and move it to rearrange. Point at a folder to look inside");
         Row(g, y += 50, "\uE80A", "Widgets", "Drag to move. Point at one for its options gear"); Row(g, y += 50, "\uE8A9", "Layouts", "Ready-made widget sets, and your own saved ones"); Row(g, y += 50, "\uE7FC", "Game mode", "Closes the apps you tick before you play"); Row(g, y += 50, "\uE713", "Settings", "Backgrounds, music and everything else");
-        y = H - 50; Quiet(g, new Rectangle(12, y, 104, 34), "Add widget", delegate { Hide(); Program.OpenGallery(); }); Quiet(g, new Rectangle(120, y, 84, 34), "Settings", delegate { Hide(); Program.OpenSettings(); }); Button(g, new Rectangle(W - 164, y, 144, 34), "Got it", true, delegate { Hide(); });
+        y = H - 50; Quiet(g, new Rectangle(12, y, 104, 34), "Take the tour", delegate { Hide(); Program.OpenTour(); }); Quiet(g, new Rectangle(120, y, 84, 34), "Settings", delegate { Hide(); Program.OpenSettings(); }); Button(g, new Rectangle(W - 164, y, 144, 34), "Got it", true, delegate { Hide(); });
     }
     protected override void Key(Keys k, bool ctrl) { if (k == Keys.Escape || k == Keys.Enter) Hide(); }
 }

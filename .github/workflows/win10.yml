@@ -76,3 +76,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "dock-${{ matrix.os }}", path: shots }
+  new:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2022, windows-2025] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: .\build.cmd
+        shell: cmd
+      - run: ./tests/new.ps1
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "new-${{ matrix.os }}", path: shots }

@@ -9,7 +9,7 @@ set FW=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319
 if exist dist rd /s /q dist
 md dist\app || exit /b 1
 for %%D in (shaders backs music icons\dock native) do md dist\app\%%D
-copy /y WaveDesk.exe dist\app >nul & copy /y WaveDesk.exe.config dist\app >nul & copy /y README.md dist\app >nul & copy /y dock.example.txt dist\app >nul & copy /y PRIVACY.md dist\app >nul & copy /y TERMS.md dist\app >nul & copy /y SETUP.md dist\app >nul & copy /y LICENSE dist\app >nul || exit /b 1
+copy /y WaveDesk.exe dist\app >nul & copy /y WaveDesk.exe.config dist\app >nul & copy /y README.md dist\app >nul & copy /y CHANGES.md dist\app >nul & copy /y dock.example.txt dist\app >nul & copy /y PRIVACY.md dist\app >nul & copy /y TERMS.md dist\app >nul & copy /y SETUP.md dist\app >nul & copy /y LICENSE dist\app >nul || exit /b 1
 copy /y shaders\*.cso dist\app\shaders >nul & copy /y backs\*.jpg dist\app\backs >nul & copy /y music\*.m4a dist\app\music >nul & copy /y native\taskbar.dll dist\app\native >nul & copy /y native\mingw-w64-COPYING.txt dist\app\native >nul || exit /b 1
 rem only the icons that belong to WaveDesk, never your own
 setlocal enabledelayedexpansion

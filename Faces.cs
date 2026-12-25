@@ -58,8 +58,8 @@ static class Faces {
         light = w.Tint == "white"; ink = light ? Color.FromArgb(38, 30, 72) : Color.White; acc = Widget.AccentOf(w.Accent); if (light && w.Accent == "white") acc = Color.FromArgb(122, 77, 235);
         using (Graphics g = Graphics.FromImage(w.Pic)) {
             g.Clear(Color.Transparent); g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.TextRenderingHint = TextRenderingHint.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            switch (w.Type) { case "clock": Clock(g, w, d); break; case "calendar": Calendar(g, w, d); break; case "weather": WeatherFace(g, w); break; case "system": SystemFace(g, w); break; case "todo": TodoFace(g, w); break; case "youtube": YouTube(g, w); break; case "instagram": Instagram(g, w); break; case "music": Music(g, w, d); break; case "photo": Photo(g, w, d); break; case "quote": Quote(g, w); break; case "apps": Apps(g, w); break; case "countdown": Countdown(g, w, d); break; }
-            if (w.Hot) { RectangleF k = Gear(w); using (Brush b = new SolidBrush(Color.FromArgb(225, 23, 23, 25))) g.FillEllipse(b, k); Icon(g, "\uE713", 15, Look.Ink, k.X, k.Y, k.Width, k.Height); }      // options, in the same place on every widget
+            switch (w.Type) { case "search": SearchFace(g, w); break; case "clock": Clock(g, w, d); break; case "calendar": Calendar(g, w, d); break; case "weather": WeatherFace(g, w); break; case "system": SystemFace(g, w); break; case "todo": TodoFace(g, w); break; case "youtube": YouTube(g, w); break; case "instagram": Instagram(g, w); break; case "music": Music(g, w, d); break; case "photo": Photo(g, w, d); break; case "quote": Quote(g, w); break; case "apps": Apps(g, w); break; case "countdown": Countdown(g, w, d); break; }
+            if (w.Hot && w.Type != "search") { RectangleF k = Gear(w); using (Brush b = new SolidBrush(Color.FromArgb(225, 23, 23, 25))) g.FillEllipse(b, k); Icon(g, "\uE713", 15, Look.Ink, k.X, k.Y, k.Width, k.Height); }      // options, in the same place on every widget
         }
     }
 
@@ -123,6 +123,10 @@ static class Faces {
     static void Ring(Graphics g, float x, float y, float r, float v, Color c, string glyph, string val, string name) {
         float t = r * 0.26f; using (Pen b = new Pen(Ink(50), t)) g.DrawEllipse(b, x - r, y - r, r * 2, r * 2); using (Pen p = new Pen(c, t)) { p.StartCap = p.EndCap = LineCap.Round; if (v > 0.005f) g.DrawArc(p, x - r, y - r, r * 2, r * 2, -90, 360 * v); }
         Icon(g, glyph, r * 0.74f, Ink(255), x - r, y - r + 1, r * 2, r * 2); C(g, val, Semi(16), 255, x - 38, y + r + 10, 76, 22); C(g, name, Reg(11.5f), 205, x - 38, y + r + 30, 76, 17);
+    }
+    static void SearchFace(Graphics g, Widget w) {
+        if (w.Hot) using (GraphicsPath p = Panel2.Round(new RectangleF(1, 1, w.W - 2, w.H - 2), 22)) using (Brush b = new SolidBrush(Color.FromArgb(26, 255, 255, 255))) g.FillPath(b, p);
+        Icon(g, "\uE721", 17, Ink(235), 10, 1, 36, w.H); L(g, "Search apps, files and sums", Reg(15), 215, 46, 0, 260, w.H); if (Program.HotkeyName.Length < 20) R(g, Program.HotkeyName, Reg(12.5f), 150, w.W - 130, 0, 112, w.H);
     }
     static Color PartColor(Widget w, string p) {
         if (w.Style == "one") return acc; switch (p) { case "cpu": return Color.FromArgb(120, 190, 255); case "gpu": return light ? Color.FromArgb(140, 96, 235) : Color.FromArgb(186, 156, 255); case "mem": return Sys.Mem >= 0.9f ? Color.FromArgb(255, 110, 100) : Color.FromArgb(255, 206, 110); case "bat": return Color.FromArgb(light ? 40 : 126, light ? 180 : 240, light ? 120 : 176); default: return Color.FromArgb(255, 142, 190); }
@@ -217,7 +221,7 @@ static class Faces {
             case "system": Program.OpenSystem(); break; case "weather": case "clock": case "calendar": case "photo": case "quote": case "countdown": Program.EditWidget(w); break;
             case "todo": { int k = (p.Y - 41) / 32; if (p.Y < 41 || k >= Math.Min(TodoRows(w), Todo.Items.Count)) Program.OpenTodo(); else Todo.Tick(Todo.Items[k]); break; }
             case "music": { bool m = w.Size == "M"; int x = p.X - (m ? 162 : 16); if (Media.Has) { if (p.Y > (m ? 94 : w.Size == "V" ? 256 : 112) && x >= 0 && x < 130) Media.Do(x / 43 + 1); } else if (global::Music.On && p.Y > (m ? 94 : w.Size == "V" ? 256 : 112)) global::Music.Held = !global::Music.Held; else Program.OpenBack(); break; }
-            case "youtube": { if (!Channel.Has) { Program.EditWidget(w); break; } int i = -1; if (w.Size == "V") { if (p.Y > 164) i = (p.Y - 166) / 54; } else if (w.Size != "S") { if (p.X > 162 && p.Y < 154) i = (p.Y - 10) / 46; else if (p.Y > 164) i = 3 + (p.Y - 166) / 53; } Go(i >= 0 && i < Channel.Videos.Count ? "https://www.youtube.com/watch?v=" + Channel.Videos[i].Id : "https://www.youtube.com/" + Cfg.Get("yt.handle", "")); break; }
+            case "search": Program.OpenSearch(); break; case "youtube": { if (!Channel.Has) { Program.EditWidget(w); break; } int i = -1; if (w.Size == "V") { if (p.Y > 164) i = (p.Y - 166) / 54; } else if (w.Size != "S") { if (p.X > 162 && p.Y < 154) i = (p.Y - 10) / 46; else if (p.Y > 164) i = 3 + (p.Y - 166) / 53; } Go(i >= 0 && i < Channel.Videos.Count ? "https://www.youtube.com/watch?v=" + Channel.Videos[i].Id : "https://www.youtube.com/" + Cfg.Get("yt.handle", "")); break; }
             case "instagram": { if (!Insta.Has) { Program.EditWidget(w); break; } int i = -1; if (w.Size == "V") { if (p.Y > 158) i = Math.Min(1, (p.X - 12) / 69); } else if (w.Size != "S") { if (p.X > 162 && p.Y < 156) i = (p.X - 163) / 54; else if (p.Y > 162) i = 3 + (p.X - 12) / 104; } Go(i >= 0 && i < Insta.Posts.Count && Insta.Posts[i].Link != "" ? Insta.Posts[i].Link : "https://www.instagram.com/" + Insta.User + "/"); break; }
             case "apps": { List<string> a = AppList(w); int n = w.CW == 1 ? 2 : 4, rows = w.CH == 2 ? 4 : 2, i = Math.Min(n - 1, Math.Max(0, (int)((p.X - 10) / ((w.W - 20f) / n)))) + n * Math.Min(rows - 1, Math.Max(0, (int)((p.Y - 10) / ((w.H - 20f) / rows)))); if (i < a.Count) Go(a[i]); else Program.EditWidget(w); break; }
         }

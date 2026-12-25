@@ -14,7 +14,7 @@ class BackWindow : GlassWindow {
     public void Start(bool firstTime) { if (Open && !firstTime) { Hide(); return; } first = firstTime; dock = true; folders = Program.FoldersMissing; page = 0; CloseOnBlur = !first; if (!Back.Busy) Back.Status = ""; Load(); Present(BW, BH, true, -1); tick.Start(); }
     public void Second() { first = folders = true; page = 1; Present(460, 296, true, -1); }
     protected override void Closed() { foreach (Bitmap b in pics.Values) if (b != null) b.Dispose(); pics.Clear(); if (first && page != 1) { page = 1; Load(); Present(460, 296, true, -1); return; } if (first) { first = false; CloseOnBlur = true;     // closing the first step still asks about the desktop icons
-             Cfg.Set("bg", Back.Id); Cfg.Set("welcomed", true); Program.DockOn = dock; } }
+             Cfg.Set("bg", Back.Id); Cfg.Set("welcomed", true); Program.DockOn = dock; Program.LastStep(); } }
 
     public static Bitmap Preview(string id, int pw, int ph) {      // a small picture of a background, or null when there is none yet
         if (id == "plain" && Back.Plain != "") { Color c = Back.Hex(Back.Plain); Bitmap b = new Bitmap(pw, ph); using (Graphics g = Graphics.FromImage(b)) using (LinearGradientBrush l = new LinearGradientBrush(new Rectangle(0, 0, pw, ph), Color.FromArgb(c.R * 5 / 8, c.G * 5 / 8, c.B * 5 / 8), c, 60f)) g.FillRectangle(l, 0, 0, pw, ph); return b; }
@@ -50,7 +50,7 @@ class BackWindow : GlassWindow {
         Head(g, "Your desktop"); Step(g, 3); int y = 60; Line(g, y, "Glass dock", "Hides your desktop icons. Turn it off in Settings", dock, delegate(bool b) { dock = b; });
         Line(g, y += 56, "Sort my apps into folders", folders ? "Makes Games, Code, Create and more for you" : "Adds new apps to folders like Games and Tools", Cfg.On("sort.auto", true), delegate(bool b) { Cfg.Set("sort.auto", b); });
         Line(g, y += 56, "Clear taskbar", "Your background shows behind the Windows taskbar", Taskbar.Level > 0, delegate(bool b) { Taskbar.Level = b ? 1 : 0; });
-        Quiet(g, new Rectangle(12, H - 50, 72, 34), "Back", delegate { Second2(); }); Button(g, new Rectangle(W - 164, H - 50, 144, 34), "Next", true, delegate { Hide(); if (folders && Cfg.On("sort.auto", true)) Program.SetUpFolders(); Program.LastStep(); });
+        Quiet(g, new Rectangle(12, H - 50, 72, 34), "Back", delegate { Second2(); }); Button(g, new Rectangle(W - 164, H - 50, 144, 34), "Next", true, delegate { Hide(); if (folders && Cfg.On("sort.auto", true)) Program.SetUpFolders(); });
     }
     const int BW = 640, BH = 632;
     void Line(Graphics g, int y, string a, string b, bool on, Action<bool> set) { Rectangle all = new Rectangle(12, y, W - 24, 52); float ho = Hot(all); if (ho > 0.01f) Fill(g, all, 8, Color.FromArgb((int)(12 * ho), 255, 255, 255)); TextIn(g, a, new RectangleF(20, y + 5, W - 110, 22), 14, false, 255, StringAlignment.Near); TextIn(g, b, new RectangleF(20, y + 26, W - 110, 20), 12.5f, false, 180, StringAlignment.Near); Switch(g, W - 56, y + 16, on); Click(all, delegate { set(!on); Redraw(); }); }
