@@ -32,17 +32,6 @@ static class Art {
     }
 }
 
-// Processor, memory, battery and disk
-static class Sys {
-    [StructLayout(LayoutKind.Sequential)] struct MEM { public int Len, Load; public ulong a, b, c, d, e, f, g; } [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MEM m); [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long i, out long k, out long u);
-    static long li, lk, lu; static DateTime at = DateTime.MinValue; public static float Cpu, Mem, Bat, Disk; public static readonly float[] Seen = new float[4]; public static void Follow() { float[] to = { Cpu, Mem, Bat, Disk }; for (int i = 0; i < 4; i++) { float d = to[i] - Seen[i]; if (Math.Abs(d) < 0.004f || !Motion.On) Seen[i] = to[i]; else { Seen[i] += d * 0.16f; Faces.Moving = true; } } }      // what the rings show, on its way to the real value
-    public static bool Plugged; public static readonly float[] Past = new float[40];
-    public static void Read() {
-        if ((DateTime.UtcNow - at).TotalMilliseconds < 1900) return; at = DateTime.UtcNow; long i, k, u; GetSystemTimes(out i, out k, out u); long all = k - lk + u - lu; if (lk != 0 && all > 0) Cpu = Math.Max(0, Math.Min(1, 1 - (i - li) / (float)all)); li = i; lk = k; lu = u; Array.Copy(Past, 1, Past, 0, Past.Length - 1); Past[Past.Length - 1] = Cpu;
-        MEM m = new MEM(); m.Len = 64; GlobalMemoryStatusEx(ref m); Mem = m.Load / 100f; PowerStatus p = SystemInformation.PowerStatus; Bat = Math.Min(1, p.BatteryLifePercent); Plugged = p.PowerLineStatus == PowerLineStatus.Online; try { DriveInfo d = new DriveInfo("C"); Disk = 1 - d.AvailableFreeSpace / (float)d.TotalSize; } catch { }
-    }
-}
-
 static class Faces {
     static Color ink, acc; static bool light; public static bool Moving;
     static Color Ink(int a) { return Color.FromArgb(light ? Math.Min(255, a + 20) : a, ink); }
@@ -62,8 +51,7 @@ static class Faces {
     static string Beat(DateTime d) { if (!Motion.On) return ""; Moving = true; return "." + d.Millisecond / 100; }      // the bars move ten times a second
     public static string State(Widget w, DateTime d) {
         switch (w.Type) {
-            case "clock": if (w.Style == "analog" && Motion.On && d.Millisecond < 200) { Moving = true; return d.ToString("HHmmss") + d.Millisecond / 34; } return w.Style == "analog" ? d.ToString("HHmmss") : d.ToString("ddHHmm"); case "calendar": return d.ToString("yyMMdd"); case "weather": return Weather.Version + d.ToString("HH"); case "system": Sys.Read(); Sys.Follow(); return Math.Round(Sys.Seen[1] * 250) + "," + Math.Round(Sys.Seen[2] * 250) + Sys.Plugged + (w.Size == "S" ? "" : Math.Round(Sys.Seen[0] * 250) + "," + Math.Round(Sys.Seen[3] * 250) + "," + d.Second / 2);
-            case "todo": return Todo.Version + d.ToString("dd"); case "youtube": return Channel.Version + "," + Art.Version + d.ToString("HHmm"); case "instagram": return Insta.Version + "," + Art.Version + d.ToString("HHmm"); case "music": { bool own = !Media.Has && global::Music.On; return Media.Version + (own ? global::Music.Title + global::Music.Held : "") + ((own ? !global::Music.Held : Media.Playing) ? d.ToString("ss") + Beat(d) : ""); }
+            case "clock": if (w.Style == "analog" && Motion.On && d.Millisecond < 200) { Moving = true; return d.ToString("HHmmss") + d.Millisecond / 34; } return w.Style == "analog" ? d.ToString("HHmmss") : d.ToString("ddHHmm"); case "calendar": return d.ToString("yyMMdd"); case "weather": return Weather.Version + d.ToString("HH"); case "system": { Sys.Read(); string sg = Sys.Plugged + w.Look + Sys.Version; foreach (string p in Parts.Of(w)) { string k = Parts.Key(w, p); Sys.Follow(k); sg += "," + Math.Round(Sys.Seen(k) * 100); } if (w.Size == "M" && w.Opt("graph", "cpu") != "none") { float[] h = Sys.Past(Parts.Key(w, w.Opt("graph", "cpu"))); sg += "g" + h[h.Length - 1] + h[h.Length - 2]; } return sg; } case "todo": return Todo.Version + d.ToString("dd"); case "youtube": return Channel.Version + "," + Art.Version + d.ToString("HHmm"); case "instagram": return Insta.Version + "," + Art.Version + d.ToString("HHmm"); case "music": { bool own = !Media.Has && global::Music.On; return Media.Version + (own ? global::Music.Title + global::Music.Held : "") + ((own ? !global::Music.Held : Media.Playing) ? d.ToString("ss") + Beat(d) : ""); }
             case "photo": return Art.Version + "," + (int)(d.TimeOfDay.TotalMinutes / 5); case "countdown": return d.ToString("yyMMddHH"); default: return ""; }
     }
     public static void Draw(Widget w, DateTime d) {
@@ -136,12 +124,17 @@ static class Faces {
         float t = r * 0.26f; using (Pen b = new Pen(Ink(50), t)) g.DrawEllipse(b, x - r, y - r, r * 2, r * 2); using (Pen p = new Pen(c, t)) { p.StartCap = p.EndCap = LineCap.Round; if (v > 0.005f) g.DrawArc(p, x - r, y - r, r * 2, r * 2, -90, 360 * v); }
         Icon(g, glyph, r * 0.74f, Ink(255), x - r, y - r + 1, r * 2, r * 2); C(g, val, Semi(16), 255, x - 38, y + r + 10, 76, 22); C(g, name, Reg(11.5f), 205, x - 38, y + r + 30, 76, 17);
     }
+    static Color PartColor(Widget w, string p) {
+        if (w.Style == "one") return acc; switch (p) { case "cpu": return Color.FromArgb(120, 190, 255); case "gpu": return light ? Color.FromArgb(140, 96, 235) : Color.FromArgb(186, 156, 255); case "mem": return Sys.Mem >= 0.9f ? Color.FromArgb(255, 110, 100) : Color.FromArgb(255, 206, 110); case "bat": return Color.FromArgb(light ? 40 : 126, light ? 180 : 240, light ? 120 : 176); default: return Color.FromArgb(255, 142, 190); }
+    }
     static void SystemFace(Graphics g, Widget w) {
-        Color mint = Color.FromArgb(light ? 40 : 126, light ? 180 : 240, light ? 120 : 176), gold = Sys.Mem >= 0.9f ? Color.FromArgb(255, 110, 100) : Color.FromArgb(255, 206, 110); string bolt = Sys.Plugged ? "\uE945" : "\uE83F"; Func<float, string> pc = delegate(float v) { return Math.Round(v * 100) + "%"; };
-        if (w.Size == "S") { Ring(g, 44, 58, 26, Sys.Seen[2], mint, bolt, pc(Sys.Seen[2]), "Battery"); Ring(g, 116, 58, 26, Sys.Seen[1], gold, "\uE950", pc(Sys.Seen[1]), "Memory"); return; }
-        if (w.Size == "V") { Ring(g, 44, 62, 26, Sys.Seen[0], Color.FromArgb(120, 190, 255), "\uE9D9", pc(Sys.Seen[0]), "Processor"); Ring(g, 116, 62, 26, Sys.Seen[1], gold, "\uE950", pc(Sys.Seen[1]), "Memory"); Line(g, 16, 167, 128); Ring(g, 44, 222, 26, Sys.Seen[2], mint, bolt, pc(Sys.Seen[2]), "Battery"); Ring(g, 116, 222, 26, Sys.Seen[3], Color.FromArgb(255, 142, 190), "\uEDA2", pc(Sys.Seen[3]), "Disk"); return; }
-        PointF[] q = new PointF[Sys.Past.Length + 2]; for (int i = 0; i < Sys.Past.Length; i++) q[i + 1] = new PointF(i * 334f / (Sys.Past.Length - 1), 160 - Sys.Past[i] * 60); q[0] = new PointF(0, 160); q[q.Length - 1] = new PointF(334, 160); using (GraphicsPath clip = Panel2.Round(new RectangleF(0, 0, 334, 160), 29)) { g.SetClip(clip); using (Brush b = new SolidBrush(Color.FromArgb(46, 120, 190, 255))) g.FillPolygon(b, q); g.ResetClip(); }   // the last minute or so of processor use
-        Ring(g, 48, 58, 26, Sys.Seen[0], Color.FromArgb(120, 190, 255), "\uE9D9", pc(Sys.Seen[0]), "Processor"); Ring(g, 127, 58, 26, Sys.Seen[1], gold, "\uE950", pc(Sys.Seen[1]), "Memory"); Ring(g, 207, 58, 26, Sys.Seen[2], mint, bolt, pc(Sys.Seen[2]), "Battery"); Ring(g, 286, 58, 26, Sys.Seen[3], Color.FromArgb(255, 142, 190), "\uEDA2", pc(Sys.Seen[3]), "Disk");
+        List<string> on = Parts.Of(w); string gr = w.Opt("graph", "cpu"); if (w.Size == "M" && gr != "none") {      // the last minute or so
+            float[] h = Sys.Past(Parts.Key(w, gr)); PointF[] q = new PointF[h.Length + 2]; for (int i = 0; i < h.Length; i++) q[i + 1] = new PointF(i * 334f / (h.Length - 1), 160 - h[i] * 60); q[0] = new PointF(0, 160); q[q.Length - 1] = new PointF(334, 160);
+            using (GraphicsPath clip = Panel2.Round(new RectangleF(0, 0, 334, 160), 29)) { g.SetClip(clip); using (Brush b = new SolidBrush(Color.FromArgb(46, PartColor(w, gr)))) g.FillPolygon(b, q); g.ResetClip(); } }
+        int n = on.Count; for (int i = 0; i < n; i++) {
+            float x, y = 58, r = 26; if (w.Size == "V") { int rows = (n + 1) / 2; bool alone = i == n - 1 && n % 2 == 1; x = alone ? 80 : i % 2 == 0 ? 44 : 116; r = rows > 2 ? 21 : 26; y = rows == 1 ? 142 : rows == 2 ? 62 + i / 2 * 160 : 46 + i / 2 * 105; if (rows == 2 && i == 2) Line(g, 16, 167, 128); }
+            else if (w.Size == "S") x = n == 1 ? 80 : 44 + i * 72; else if (n > 4) { x = 41 + i * 63; r = 23; } else x = n == 4 ? 48 + i * 79.4f : 334f * (i + 0.5f) / n;
+            string p = on[i], k = Parts.Key(w, p), icon = p == "cpu" ? "\uE9D9" : p == "gpu" ? "\uE7F4" : p == "mem" ? "\uE950" : p == "bat" ? (Sys.Plugged ? "\uE945" : "\uE83F") : "\uEDA2"; bool none = Sys.Get(k) < 0; Ring(g, x, y, r, none ? 0 : Sys.Seen(k), PartColor(w, p), icon, none ? "\u2013" : Math.Round(Sys.Seen(k) * 100) + "%", Parts.Name(w, p)); }
     }
     static int TodoRows(Widget w) { return w.CH == 2 ? 9 : 3; }
     static void TodoFace(Graphics g, Widget w) {

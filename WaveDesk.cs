@@ -483,7 +483,7 @@ class Dock {
 
     public Dock(string dir, string desktop, IntPtr parent) {
         this.dir = dir; this.desktop = desktop; wa = Screen.PrimaryScreen.WorkingArea;
-        hit = new Catch("WaveDesk dock", parent, true); hit.Hit = Clicked; hit.Hovered = delegate { Program.DockTouched(); }; hit.Dragging = Lift; hit.DragDone = Drop; hit.CanDrop = delegate(Point p) { int k = At(p); dragged = DateTime.UtcNow; return k >= 0 && items[k].Dir; }; hit.Dropped = Dropped;
+        hit = new Catch("WaveDesk dock", parent, true); hit.Hit = Clicked; hit.Hovered = delegate { Program.DockTouched(); }; hit.Dragging = Lift; hit.DragDone = delegate { if (carry < 0 || !Down) Drop(); }; hit.CanDrop = delegate(Point p) { int k = At(p); dragged = DateTime.UtcNow; return k >= 0 && items[k].Dir; }; hit.Dropped = Dropped;
     }
     readonly Catch hit; IntPtr Handle { get { return hit.Handle; } }
     static string Find(string name, string desktop) {
@@ -508,15 +508,18 @@ class Dock {
         for (int i = 0; i < n.Count; i++) if (!r.Contains(n[i])) { int at = i == 0 ? 0 : r.Count; for (int j = i - 1; j >= 0; j--) { int k = r.IndexOf(n[j]); if (k >= 0) { at = k + 1; break; } } r.Insert(at, n[i]); } return r;
     }
     // ---- hold an icon and move it: the others make room, and the new order is remembered
-    int carry = -1; bool missed; float carryX, grab; public string Order { get { List<string> n = new List<string>(); foreach (Item i in items) n.Add(i.Name); return string.Join("|", n.ToArray()); } } public bool Carrying { get { return carry >= 0; } } float Slot(int i) { return win.Width / 2f - (items.Count * (ICON + GAP) - GAP) / 2f + i * (ICON + GAP) + ICON / 2f; }
+    int carry = -1; bool missed; float carryX, grab; public string Order { get { List<string> n = new List<string>(); foreach (Item i in items) n.Add(i.Name); return string.Join("|", n.ToArray()); } } public string Held { get { return carry + " at " + (int)carryX; } } public bool Carrying { get { return carry >= 0; } } float Slot(int i) { return win.Width / 2f - (items.Count * (ICON + GAP) - GAP) / 2f + i * (ICON + GAP) + ICON / 2f; }
     void Lift(Point s) {
         float lx = s.X - win.X; if (carry < 0) {
             if (missed) return; int k = -1; for (int i = 0; i < items.Count; i++) if (lx >= xs[i] - GAP / 2 && lx < xs[i] + ws[i] + GAP / 2) k = i; if (k < 0) { missed = true; return; }
-            carry = k; grab = lx - xs[k] - ws[k] / 2; hot = -1; Program.DockLift(); }
-        carryX = Math.Max(Slot(0) - 20, Math.Min(Slot(items.Count - 1) + 20, lx - grab)); Program.DockTouched();
+            carry = k; grab = lx - xs[k] - ws[k] / 2; hot = -1; quiet = false; Follow(s, 0); Program.DockLift(); }
+        Program.DockTouched();
     }
+    // Windows' mouse messages can stop halfway, when another window gets in between. So the held icon goes by where the mouse really is, and by the button itself.
+    static bool Down { get { return (N.GetAsyncKeyState(SystemInformation.MouseButtonsSwapped ? 2 : 1) & 0x8000) != 0; } } bool quiet; Point left;
+    void Follow(Point s, double dt) { grab *= (float)Math.Exp(-dt * 14); carryX = Math.Max(Slot(0) - 20, Math.Min(Slot(items.Count - 1) + 20, s.X - win.X - grab)); }      // it also moves right under the mouse
     void Drop() {
-        missed = false; if (carry < 0) return; carry = -1; List<string> n = new List<string>(); foreach (Item i in items) n.Add(i.Name); string now = string.Join("|", n.ToArray());
+        missed = false; if (carry < 0) return; carry = -1; quiet = true; left = Cursor.Position; List<string> n = new List<string>(); foreach (Item i in items) n.Add(i.Name); string now = string.Join("|", n.ToArray());
         if (now != string.Join("|", Names().ToArray())) { Cfg.Set("dock.order", now); signature = ICON + "|" + now; } Program.DockTouched();
     }
     bool Slide(double dt) {      // true while an icon is held or still on its way
@@ -606,14 +609,16 @@ class Dock {
     // true while something is moving
     public bool Tick(Point p, bool hold) {
         if (!Visible || items.Count == 0) return false;
-        N.PT q; q.X = p.X; q.Y = p.Y; bool over = Plate.Contains(p) && (N.WindowFromPoint(q) == Handle || (DateTime.UtcNow - dragged).TotalMilliseconds < 200); if (carry >= 0) over = hold = false; int was = hot; float wasAmt = amt, wasMx = mx;
+        N.PT q; q.X = p.X; q.Y = p.Y; bool over = Plate.Contains(p) && (N.WindowFromPoint(q) == Handle || (DateTime.UtcNow - dragged).TotalMilliseconds < 200); if (carry >= 0 && !Down) Drop();
+        // After letting go, nothing opens until the mouse moves on.
+        if (quiet && (!Plate.Contains(p) || Math.Abs(p.X - left.X) + Math.Abs(p.Y - left.Y) > 30)) quiet = false; if (carry >= 0 || quiet) over = hold = false; int was = hot; float wasAmt = amt, wasMx = mx;
         hot = -1; if (over) { float lx = p.X - win.X; for (int i = 0; i < items.Count; i++) if (lx >= xs[i] - GAP / 2 && lx < xs[i] + ws[i] + GAP / 2) hot = i; }
         // by the clock, not by the picture: the same speed on every PC
         double now = Motion.Now, dt = Math.Max(0.002, Math.Min(0.05, now - ticked)); ticked = now;
         if (over) mx = amt < 0.05f ? p.X - win.X : mx + (p.X - win.X - mx) * (float)(1 - Math.Exp(-dt * 53));
         float goal = over || hold ? 1 : 0; amt += (goal - amt) * (float)(1 - Math.Exp(-dt * 18.3)); if (Math.Abs(goal - amt) < 0.012f) amt = goal; if (Math.Abs(p.X - win.X - mx) < 0.4f && over) mx = p.X - win.X;
         bool bounce = false; foreach (Item i in items) if ((DateTime.UtcNow - i.Launched).TotalMilliseconds < 900) bounce = true;
-        bounce |= Arriving; bounce |= Slide(dt); if (was == hot && wasAmt == amt && wasMx == mx && !bounce && !settle) return false;
+        bounce |= Arriving; if (carry >= 0) Follow(p, dt); bounce |= Slide(dt); if (was == hot && wasAmt == amt && wasMx == mx && !bounce && !settle) return false;
         settle = bounce; Layout(); if (carry >= 0) items[carry].Off = carryX - xs[carry] - ws[carry] / 2; Paint(); return true;
     }
     bool settle; double ticked; public Rectangle Reach { get { Rectangle r = win; r.Inflate(50, 50); return r; } }      // everything a moving dock can touch
@@ -871,7 +876,7 @@ static class Program {
     public static void Bench() { wall.Bench(dir); }
     public static void Report() {   // tests, only with --awake: write down what is playing, and take in a video named in test-video.txt
         if (!awake) return; string ts = Path.Combine(dir, "test-set.txt"); if (File.Exists(ts)) { string sn = File.ReadAllText(ts).Trim(); File.Delete(ts); foreach (Sets.Set q in Sets.All) if (q.Name == sn) wall.Use(q); } string v = Path.Combine(dir, "test-video.txt"); if (File.Exists(v)) { string f = File.ReadAllText(v).Trim(); File.Delete(v); TakeVideo(f); }
-        File.WriteAllText(Path.Combine(dir, "test-state.txt"), "background " + Back.Id + ", software " + wall.Software + " still " + Still + " pause " + soft + " ms, " + wall.About + ", music " + Music.On + " at " + Music.Time.ToString("0.0") + " s, level " + Music.Level.ToString("0.000") + ", from video " + Music.FromVideo + ", busy " + Back.Busy + " " + Back.Done + "%, status: " + Back.Status + Music.Status + "\r\n" + dock.Order);
+        File.WriteAllText(Path.Combine(dir, "test-state.txt"), "background " + Back.Id + ", software " + wall.Software + " still " + Still + " pause " + soft + " ms, " + wall.About + ", music " + Music.On + " at " + Music.Time.ToString("0.0") + " s, level " + Music.Level.ToString("0.000") + ", from video " + Music.FromVideo + ", busy " + Back.Busy + " " + Back.Done + "%, status: " + Back.Status + Music.Status + "\r\nheld " + dock.Held + "\r\n" + dock.Order);
     }
     public static void DockMenu() { dock.TestMenu(); }
     public static void Shot() {   // WaveDesk's own picture of itself: wallpaper, dock, tiles and any open WaveDesk window

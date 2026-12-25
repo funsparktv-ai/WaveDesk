@@ -11,10 +11,10 @@ static class Sets {
         S("Everyday", "A bit of everything", "clock|S|0|0|glass|white|", "calendar|S|1|0|glass|pink|", "weather|M|0|1|glass|yellow|", "system|M|0|2|glass|white|", "countdown|M|-2|0|glass|white|", "music|M|-2|1|glass|white|", "todo|M|-2|2|glass|white|"),
         S("Simple", "Just the time and weather", "clock|M|0|0|none|white|style=digital", "weather|M|-2|0|none|white|"),
         S("Study", "Tasks, dates and a countdown", "todo|L|0|0|glass|mint|", "clock|S|0|2|glass|white|", "calendar|S|1|2|glass|mint|", "countdown|M|-2|0|glass|yellow|", "music|M|-2|1|glass|white|", "quote|M|-2|2|glass|white|text=One%20thing%20at%20a%20time"),
-        S("Gaming", "Your PC, games and music", "clock|M|0|0|dark|sky|style=digital", "system|M|0|1|dark|white|", "music|M|0|2|dark|sky|", "apps|M|-2|0|dark|white|"),
+        S("Gaming", "Your PC, games and music", "clock|M|0|0|dark|sky|style=digital", "system|M|0|1|dark|white|show=cpu%2Cgpu%2Cmem%2Cdisk&graph=gpu", "music|M|0|2|dark|sky|", "apps|M|-2|0|dark|white|"),
         S("Creator", "Your channel and your plans", "youtube|L|0|0|glass|coral|", "todo|M|0|2|glass|white|", "clock|S|-2|0|glass|white|", "calendar|S|-1|0|glass|coral|", "countdown|M|-2|1|glass|white|", "music|M|-2|2|glass|white|"),
         S("Empty", "Start from nothing") };
-    static readonly string[] Yours = { "text", "by", "title", "date", "cities", "path", "items" };      // what you typed or chose, not how it looks
+    static readonly string[] Yours = { "text", "by", "title", "date", "cities", "path", "items", "gpu", "cpu", "disk" };      // what you typed or chose, not how it looks
     public static bool Has(Widget w) { foreach (string k in Yours) if (w.Opt(k, "") != "") return true; return false; }
     public static void Keep(Widget from, Widget to) { bool first = true; foreach (string k in Yours) { string v = from.Opt(k, ""); if (v == "") continue; if (first) { foreach (string q in Yours) to.O.Remove(q); first = false; } to.O[k] = v; } }
 }

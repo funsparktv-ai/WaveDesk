@@ -48,8 +48,10 @@ class Guide : GlassWindow {
 class SystemWindow : GlassWindow {
     readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer(); List<KeyValuePair<string, long>> top = new List<KeyValuePair<string, long>>(); volatile bool busy;
     static readonly Dictionary<string, string> names = new Dictionary<string, string>();
-    public SystemWindow() : base("WaveDesk system") { tick.Interval = 2000; tick.Tick += delegate { if (!Open) { tick.Stop(); return; } Scan(); Redraw(); }; }
-    public void Start() { if (Open) { Hide(); return; } Scan(); Present(440, 508, true, -1); tick.Start(); }
+    public SystemWindow() : base("WaveDesk system") { tick.Interval = 2000; tick.Tick += delegate { if (!Open) { tick.Stop(); return; } Scan(); if (H != 324 + Lines * 92) Present(440, 324 + Lines * 92, true, -1); else Redraw(); }; }
+    public void Start() { if (Open) { Hide(); return; } Scan(); Present(440, 324 + Lines * 92, true, -1); tick.Start(); }
+    static List<string> Cells { get { List<string> l = new List<string>(); l.Add("cpu"); List<string> c = Sys.CardNames; if (c.Count == 0) l.Add("gpu"); foreach (string n in c) if (l.Count < 4) l.Add("gpu:" + n); l.Add("mem"); if (Sys.HasBattery) l.Add("bat"); foreach (string d in Sys.Drives) if (l.Count < 8) l.Add("disk:" + d); return l; } }
+    static int Lines { get { return (Cells.Count + 1) / 2; } }
     public void Warm() { Scan(); while (busy) Thread.Sleep(20); }
     void Scan() {
         if (busy) return; busy = true; ThreadPool.QueueUserWorkItem(delegate {
@@ -60,13 +62,14 @@ class SystemWindow : GlassWindow {
         });
     }
     void Stat(Graphics g, int i, string name, string val, string more, float v, bool bad) {
-        v = Glide("n" + i, v, 0); val = Math.Round(v * 100) + "%";
+        bool none = v < 0; v = Glide("n" + i, Math.Max(0, v), 0); val = none ? "\u2013" : Math.Round(v * 100) + "%";
         RectangleF r = new RectangleF(20 + i % 2 * 204, 60 + i / 2 * 92, 196, 84); Card(g, r); TextIn(g, name, new RectangleF(r.X + 12, r.Y + 8, 100, 20), 13, false, 180, StringAlignment.Near); TextIn(g, more, new RectangleF(r.X + 80, r.Y + 8, r.Width - 94, 20), 12, false, 120, StringAlignment.Far);
         using (Font f = Look.Title(24)) using (Brush b = new SolidBrush(Look.Ink)) g.DrawString(val, f, b, r.X + 10, r.Y + 28); Fill(g, new RectangleF(r.X + 14, r.Bottom - 13, r.Width - 28, 4), 2, Look.Track); if (v > 0.02f) Fill(g, new RectangleF(r.X + 14, r.Bottom - 13, (r.Width - 28) * Math.Min(1, v), 4), 2, bad ? Look.Bad : Look.Dim);
     }
     protected override void Draw(Graphics g) {
-        Head(g, "System"); Sys.Read(); Stat(g, 0, "Processor", Math.Round(Sys.Cpu * 100) + "%", "", Sys.Cpu, Sys.Cpu > 0.9f); Stat(g, 1, "Memory", Math.Round(Sys.Mem * 100) + "%", "", Sys.Mem, Sys.Mem > 0.9f); Stat(g, 2, "Battery", Math.Round(Sys.Bat * 100) + "%", Sys.Plugged ? "Plugged in" : "", Sys.Bat, Sys.Bat < 0.15f && !Sys.Plugged); Stat(g, 3, "Disk", Math.Round(Sys.Disk * 100) + "%", "Used", Sys.Disk, Sys.Disk > 0.95f);
-        int y = 252; TextIn(g, "Most memory", new RectangleF(18, y, 200, 22), 13, false, 180, StringAlignment.Near); y += 26; long most = top.Count > 0 ? Math.Max(1, top[0].Value) : 1;
+        Head(g, "System"); Sys.Read(); List<string> all = Cells; for (int i = 0; i < all.Count; i++) {
+            string k = all[i], t = k.Split(':')[0]; float v = Sys.Get(k); string more = t == "gpu" && k.Length > 4 ? Sys.Short(k.Substring(4)) : t == "bat" && Sys.Plugged ? "Plugged in" : t == "disk" ? k.Substring(5) + ":" : ""; Stat(g, i, Parts.Names[Array.IndexOf(Parts.All, t)], "", more, v, t == "bat" ? v < 0.15f && !Sys.Plugged : v > (t == "disk" ? 0.95f : 0.9f)); }
+        int y = 68 + Lines * 92; TextIn(g, "Most memory", new RectangleF(18, y, 200, 22), 13, false, 180, StringAlignment.Near); y += 26; long most = top.Count > 0 ? Math.Max(1, top[0].Value) : 1;
         for (int i = 0; i < top.Count; i++) { KeyValuePair<string, long> p = top[i]; TextIn(g, p.Key, new RectangleF(18, y, 210, 28), 14, false, 255, StringAlignment.Near); Fill(g, new RectangleF(236, y + 12, 100, 4), 2, Look.Raised); Fill(g, new RectangleF(236, y + 12, Math.Max(4, Glide("b" + i, 100f * p.Value / most, 0)), 4), 2, i == 0 ? Accent : Look.Track); TextIn(g, p.Value.ToString("N0") + " MB", new RectangleF(340, y, W - 358, 28), 13, false, 180, StringAlignment.Far); y += 28; }
         Quiet(g, new Rectangle(12, H - 50, 120, 34), "Task Manager", delegate { Hide(); Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); }); Button(g, new Rectangle(W - 164, H - 50, 144, 34), "Game mode", false, delegate { Hide(); Program.OpenGame(); });
     }
