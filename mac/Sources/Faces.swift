@@ -21,6 +21,7 @@ struct Face: View {
         content.frame(width: item.width, height: item.height).foregroundStyle(ink)
             .shadow(color: light ? .clear : .black.opacity(item.type == "photo" ? 0 : 0.30), radius: 2.5, y: 1)
             .contentShape(RoundedRectangle(cornerRadius: 29))
+            .background { if store.s.background == "wallpaper" && item.tint != "none" && !preview { let c = Look.tint(item.tint); ZStack { Frost(); RoundedRectangle(cornerRadius: 29).fill(Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z)).opacity(Double(c.w))); RoundedRectangle(cornerRadius: 29).strokeBorder(.white.opacity(0.24), lineWidth: 1) } } }
     }
     @ViewBuilder var content: some View {
         switch item.type {
@@ -96,19 +97,22 @@ struct Face: View {
     }
 
     // ---- this Mac
-    func ring(_ v: Double, _ c: Color, _ symbol: String, _ name: String) -> some View {
+    func ring(_ v: Double?, _ c: Color, _ symbol: String, _ name: String, _ size: CGFloat) -> some View {
         VStack(spacing: 2) {
-            ZStack { Circle().stroke(ink.opacity(0.18), lineWidth: 6.5); Circle().trim(from: 0, to: max(0.004, v)).stroke(c, style: StrokeStyle(lineWidth: 6.5, lineCap: .round)).rotationEffect(.degrees(-90)); Image(systemName: symbol).font(.system(size: 16, weight: .medium)) }.frame(width: 50, height: 50).padding(.bottom, 7)
-            Text("\(Int((v * 100).rounded()))%").font(f(15)); Text(name).font(f(11.5, .regular)).foregroundStyle(soft)
+            ZStack { Circle().stroke(ink.opacity(0.18), lineWidth: size * 0.13); Circle().trim(from: 0, to: max(0.004, v ?? 0)).stroke(c, style: StrokeStyle(lineWidth: size * 0.13, lineCap: .round)).rotationEffect(.degrees(-90)); Image(systemName: symbol).font(.system(size: size * 0.32, weight: .medium)) }.frame(width: size, height: size).padding(.bottom, 7)
+            Text(v.map { "\(Int(($0 * 100).rounded()))%" } ?? "–").font(f(15)); Text(name).font(f(11.5, .regular)).foregroundStyle(soft).lineLimit(1).minimumScaleFactor(0.8)
         }.frame(maxWidth: .infinity)
     }
-    @ViewBuilder var system: some View {
-        let mint = Color(red: 0.49, green: 0.94, blue: 0.69), blue = Color(red: 0.47, green: 0.75, blue: 1), gold = live.memory > 0.9 ? Color(red: 1, green: 0.43, blue: 0.39) : Color(red: 1, green: 0.81, blue: 0.43), pink = Color(red: 1, green: 0.56, blue: 0.75), power = live.plugged ? "bolt.fill" : "battery.75"
-        if small { HStack(spacing: 0) { ring(live.cpu, blue, "cpu", "Processor"); ring(live.memory, gold, "memorychip", "Memory") }.padding(.horizontal, 6) }
-        else { ZStack {
-            Canvas { g, z in var p = Path(); p.move(to: CGPoint(x: 0, y: z.height)); for (i, v) in live.past.enumerated() { p.addLine(to: CGPoint(x: z.width * CGFloat(i) / CGFloat(live.past.count - 1), y: z.height - v * 60)) }; p.addLine(to: CGPoint(x: z.width, y: z.height)); g.fill(p, with: .color(blue.opacity(0.18))) }.clipShape(RoundedRectangle(cornerRadius: 29))
-            HStack(spacing: 0) { ring(live.cpu, blue, "cpu", "Processor"); ring(live.memory, gold, "memorychip", "Memory"); ring(live.battery, mint, power, "Battery"); ring(live.disk, pink, "internaldrive", "Disk") }.padding(.horizontal, 10)
-        } }
+    func partColor(_ p: String) -> Color {
+        if item.opt("style") == "one" { return acc }
+        switch p { case "cpu": return Color(red: 0.47, green: 0.75, blue: 1); case "gpu": return Color(red: 0.73, green: 0.61, blue: 1); case "mem": return live.memory > 0.9 ? Color(red: 1, green: 0.43, blue: 0.39) : Color(red: 1, green: 0.81, blue: 0.43); case "bat": return Color(red: 0.49, green: 0.94, blue: 0.69); default: return Color(red: 1, green: 0.56, blue: 0.75) }
+    }
+    var system: some View {
+        let on = Parts.of(item), graph = item.opt("graph", "cpu"), h = live.past[graph] ?? [], size: CGFloat = on.count > 4 ? 45 : 50
+        return ZStack {
+            if !small && h.count > 1 { Canvas { g, z in var p = Path(); p.move(to: CGPoint(x: 0, y: z.height)); for (i, v) in h.enumerated() { p.addLine(to: CGPoint(x: z.width * CGFloat(i) / CGFloat(h.count - 1), y: z.height - v * 60)) }; p.addLine(to: CGPoint(x: z.width, y: z.height)); g.fill(p, with: .color(partColor(graph).opacity(0.18))) }.clipShape(RoundedRectangle(cornerRadius: 29)) }
+            HStack(spacing: 0) { ForEach(on, id: \.self) { p in ring(live.value(p, item.opt("gpu")), partColor(p), Parts.symbol(p, live.plugged), Parts.names[p] ?? "", size) } }.padding(.horizontal, small ? 6 : 10)
+        }
     }
 
     // ---- to do
@@ -118,7 +122,7 @@ struct Face: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack { Text("To do").font(f(17)).foregroundStyle(acc); Spacer(); let left = store.s.tasks.filter { $0.done.isEmpty }.count; Text(left > 0 ? "\(left) left" : store.s.tasks.isEmpty ? "" : "All done").font(f(13, .regular)).foregroundStyle(soft)
                 Button { adding ? stop() : begin() } label: { Image(systemName: "plus").font(.system(size: 13, weight: .semibold)).frame(width: 24, height: 24).background(Circle().fill(ink.opacity(0.16))) }.buttonStyle(.plain).help("Add a task").accessibilityLabel("Add a task") }.frame(height: 26).padding(.bottom, 5)
-            if adding { TextField("", text: $text, prompt: Text("Type a task and press Return").foregroundStyle(ink.opacity(0.7))).textFieldStyle(.plain).font(f(14, .regular)).focused($typing).frame(height: 30).onAppear { typing = true }.onSubmit { let t = text.trimmingCharacters(in: .whitespaces); if t.isEmpty { adding = false } else { store.s.tasks.append(Task1(text: String(t.prefix(200)))); text = ""; typing = true } }.onExitCommand { adding = false; text = "" } }
+            if adding { TextField("", text: $text, prompt: Text("Type a task and press Return").foregroundStyle(ink.opacity(0.7))).textFieldStyle(.plain).font(f(14, .regular)).focused($typing).frame(height: 30).onAppear { typing = true }.onSubmit { let t = text.trimmingCharacters(in: .whitespaces); if t.isEmpty { adding = false } else { store.s.tasks.append(Task1(text: String(t.prefix(200)))); text = ""; typing = true } }.onExitCommand { adding = false; text = "" }.onChange(of: typing) { _, now in if !now && text.isEmpty { adding = false } } }
             if store.s.tasks.isEmpty && !adding { Button { begin() } label: { Text("Nothing to do. Click to add a task").font(f(13, .regular)).foregroundStyle(soft).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()) }.buttonStyle(.plain) }
             else { ScrollView(showsIndicators: false) { VStack(alignment: .leading, spacing: 0) { ForEach(store.s.tasks) { t in
                 Button { if let i = store.s.tasks.firstIndex(where: { $0.id == t.id }) { store.s.tasks[i].done = t.done.isEmpty ? Store.today : "" } } label: { HStack(spacing: 9) { Image(systemName: t.done.isEmpty ? "circle" : "checkmark.circle.fill").font(.system(size: 16)).foregroundStyle(t.done.isEmpty ? ink.opacity(0.8) : acc); Text(t.text).font(f(14, .regular)).strikethrough(!t.done.isEmpty).foregroundStyle(ink.opacity(t.done.isEmpty ? 1 : 0.55)).lineLimit(1); Spacer(minLength: 0) }.frame(height: 31).contentShape(Rectangle()) }.buttonStyle(.plain).contextMenu { Button("Delete this task") { store.s.tasks.removeAll { $0.id == t.id } } }
@@ -141,12 +145,12 @@ struct Face: View {
     func bar(_ i: Int, _ play: Bool) -> CGFloat { if !play { return 4 }; let t = live.now.timeIntervalSince1970.truncatingRemainder(dividingBy: 1000), a = t * (1.1 + Double(i % 3)) + Double(i) * 1.3; return 7 + 15 * CGFloat(abs(sin(a))) }
     var music: some View {
         let on = store.s.music && Scene1.of(store.s.background).song, play = on && !tune.held, scene = Scene1.of(store.s.background)
-        let art = Group { if let i = Thumbs.of(scene.id) { Image(decorative: i, scale: 2).resizable().aspectRatio(contentMode: .fill) } else { ink.opacity(0.16) } }
+        let art = Group { if let i = Thumbs.of(scene.id) { Image(decorative: i, scale: 2).resizable().aspectRatio(contentMode: .fill) } else { ZStack { ink.opacity(0.14); Image(systemName: "music.note").font(.system(size: small ? 20 : 40)).foregroundStyle(soft) } } }
         let press = Button { if preview { return }; if on { tune.held.toggle(); tune.sync() } else { tune.held = false; store.s.music = true } } label: { Image(systemName: play ? "pause.fill" : "play.fill").font(.system(size: 19)).frame(width: 40, height: 34).background(Capsule().fill(ink.opacity(0.16))) }.buttonStyle(.plain).disabled(!scene.song).accessibilityLabel(play ? "Pause" : "Play")
         let bars = HStack(alignment: .center, spacing: 5) { ForEach(0..<4, id: \.self) { i in Capsule().fill(acc.opacity(0.9)).frame(width: 5, height: bar(i, play)) } }.frame(height: 24).animation(.easeInOut(duration: 0.9), value: live.now)
         return Group {
-            if small { VStack(alignment: .leading, spacing: 5) { HStack { art.frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 11)); Spacer(); bars; Spacer() }; Text(scene.name).font(f(14.5)).lineLimit(1); press }.padding(14) }
-            else { HStack(spacing: 16) { art.frame(width: 128, height: 128).clipShape(RoundedRectangle(cornerRadius: 16)); VStack(alignment: .leading, spacing: 4) { bars; Text(scene.name).font(f(17)).lineLimit(1); Text(!scene.song ? "No song for this one" : on ? "WaveDesk" : "Music is off").font(f(13, .regular)).foregroundStyle(soft).padding(.bottom, 4); press }; Spacer(minLength: 0) }.padding(.horizontal, 16) }
+            if small { VStack(alignment: .leading, spacing: 5) { HStack { art.frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 11)); Spacer(); bars; Spacer() }; Text(scene.song ? scene.name : "Music").font(f(14.5)).lineLimit(1); press }.padding(14) }
+            else { HStack(spacing: 16) { art.frame(width: 128, height: 128).clipShape(RoundedRectangle(cornerRadius: 16)); VStack(alignment: .leading, spacing: 4) { bars; Text(scene.song ? scene.name : "Music").font(f(17)).lineLimit(1); Text(!scene.song ? "No song for this one" : on ? "WaveDesk" : "Music is off").font(f(13, .regular)).foregroundStyle(soft).padding(.bottom, 4); press }; Spacer(minLength: 0) }.padding(.horizontal, 16) }
         }
     }
 

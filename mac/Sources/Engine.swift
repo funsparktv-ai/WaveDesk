@@ -26,7 +26,7 @@ final class Engine {
     // ---- your own picture, wallpaper or video
     static func shader(_ background: String) -> String { ["wallpaper", "picture", "video"].contains(background) ? "picture" : background }
     func prepare(_ s: Saved) {
-        let want: String; switch s.background { case "picture": want = s.picture; case "wallpaper": want = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0)?.path } ?? ""; case "video": want = "video:" + s.video; default: want = "" }
+        let want: String; switch s.background { case "picture": want = s.picture; case "video": want = "video:" + s.video; default: want = "" }
         if want == photoOf { return }; photoOf = want; player?.pause(); player = nil; looper = nil; if let o = output { showing?.remove(o) }; output = nil; showing = nil; if want.isEmpty { photo = nil; return }
         if want.hasPrefix("video:") {
             let item = AVPlayerItem(url: URL(fileURLWithPath: s.video)), out = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferMetalCompatibilityKey as String: true])

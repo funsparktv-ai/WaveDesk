@@ -4,7 +4,7 @@ to=${1:-shots}; mkdir -p "$to"; bin=mac/build/WaveDesk.app/Contents/MacOS/WaveDe
 if [ ! -x mac/build/hand ]; then swiftc -O mac/tests/hand.swift -o mac/build/hand; fi
 # the runner's own windows would cover the desktop
 osascript -e 'tell application "System Events" to set visible of every process whose visible is true and name is not "Finder" to false' 2>/dev/null
-sleep 1; screencapture -x "$to/0-before.png"; echo "measure wallpaper $(osascript -e 'tell application "Finder" to get POSIX path of (get desktop picture as alias)' 2>&1)"
+osascript -e "tell application \"Finder\" to set desktop picture to POSIX file \"$PWD/$to/scene-gaming.png\"" >/dev/null 2>&1; sleep 3; screencapture -x "$to/0-before.png"; echo "measure wallpaper $(osascript -e 'tell application "Finder" to get POSIX path of (get desktop picture as alias)' 2>&1)"
 $bin --demo --do "$do" > "$log" 2>&1 & id=$!; sleep 5
 say() { echo "$@" >> "$do"; }
 state() { say state "$1"; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 0.2; l=$(grep "^state $1 " "$log"); [ -n "$l" ] && { echo "$l"; return; }; done; echo "state $1 none"; }
@@ -27,6 +27,10 @@ read x y w h <<< "$(at "$s" todo)"; mac/build/hand click $(( x + w - 25 )) $(( h
 read x y w h <<< "$(at "$s" weather)"; mac/build/hand right $(( x + 60 )) $(( high - y - 60 )); sleep 1; screencapture -x "$to/3-menu.png"; mac/build/hand click 5 $(( high - 5 )); sleep 0.5
 a=$(state dock1 | num frames); osascript -e 'tell application "System Events" to set the autohide of the dock preferences to true' >/dev/null 2>&1; sleep 1.5; b=$(state dock2 | num frames); osascript -e 'tell application "System Events" to set the autohide of the dock preferences to false' >/dev/null 2>&1; sleep 1; c=$(state dock3 | num frames); echo "measure frames around a Dock change $a $b $c"; check "a Dock change does not restart the background" $(( b > a && c > b ))
 i=4; for b in waves anime gaming chill plain wallpaper; do say background $b; sleep 1.6; screencapture -x "$to/$i-$b.png"; i=$((i+1)); done
+near() { n=0; for q in "900 150" "900 420" "30 640"; do x=$(mac/build/hand colour "$1" $q); y=$(mac/build/hand colour "$2" $q); set -- "$1" "$2" $x $y; for k in 3 4 5; do a=${!k}; m=$((k+3)); b=${!m}; [ $(( a > b ? a - b : b - a )) -gt 14 ] && n=$((n+1)); done; done; echo $n; }
+echo "measure wallpaper: $(near "$to/0-before.png" "$to/9-wallpaper.png") of 9 colours differ, $(mac/build/hand colour "$to/0-before.png" 900 420) before, $(mac/build/hand colour "$to/9-wallpaper.png" 900 420) with WaveDesk"; check "the real wallpaper shows" $(( $(near "$to/0-before.png" "$to/9-wallpaper.png") == 0 ))
+say background wallpaper; sleep 1; a=$(state real1 | num frames); sleep 2; s=$(state real2); check "nothing is drawn over the real wallpaper, and widgets stay awake" $([[ "$(num frames <<< "$s")" = "$a" && "$s" == *"resting false"* ]] && echo 1 || echo 0); say background waves; sleep 1.5; b=$(state real3 | num frames); check "the moving background comes back" $(( b > a + 10 ))
+say opt system show cpu,gpu; sleep 1.5; screencapture -x "$to/s-two.png"; say opt system show cpu,gpu,mem,bat,disk; say opt system graph gpu; sleep 1.5; screencapture -x "$to/s-five.png"; say edit system; sleep 1.5; screencapture -x "$to/e-system.png"; say close
 say background lofi; say remove system; say size weather L; say tint 0 dark; say tint 1 white; say tint 3 orange; say remove music; say add quote; say opt quote text "Do one thing well"; say add photo; say add youtube; sleep 1.6; screencapture -x "$to/$i-tints.png"
 for p in Backgrounds Widgets Layouts Settings; do say open $p; sleep 1.5; screencapture -x "$to/w-$p.png"; done
 for p in weather countdown clock; do say edit $p; sleep 1.2; screencapture -x "$to/e-$p.png"; done; say close
