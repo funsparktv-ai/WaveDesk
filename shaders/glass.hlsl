@@ -40,7 +40,7 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     c = p - dock.xy;
     if (dock.z > 0 && all(c >= 0) && all(c < dock.zw)) {
         float4 k = icons.Load(int3(c, 0));
-        img = lerp(img, k.rgb, k.a);
+        img = img * (1 - k.a) + k.rgb;                // the dock picture has its colours multiplied by alpha already
     }
     img += (hash(floor(p)) - 0.5) * 0.012;            // fixed fine noise so the gradients do not show bands
     [branch] if (pal[1].a > 0) img = lerp(saturate(img), before.Load(int3(pos.xy, 0)).rgb, pal[1].a);

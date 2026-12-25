@@ -1,0 +1,28 @@
+# At 1920x1080: widgets low on the screen are drawn whole, and the dock follows the mouse without spoiling the rest of the picture.
+$bad = 0; md shots -Force | Out-Null; Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $here = "$pwd"
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class W {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct DM { [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; public short Spec, Driver, Size, Extra; public int Fields, X, Y, Orient, Fixed; public short Color, Duplex, YRes, TT, Collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form; public short Log; public int Bits, W, H, Flags, Freq, a, b, c, d, e, f, g, h; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsW(ref DM d, int f); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string n, int i, ref DM d);
+    public static int Screen(int w, int h) { DM d = new DM(); d.Size = (short)Marshal.SizeOf(typeof(DM)); EnumDisplaySettingsW(null, -1, ref d); d.W = w; d.H = h; d.Fields = 0x180000; return ChangeDisplaySettingsW(ref d, 0); }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, int[] r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
+}
+'@
+function Check($n, $ok) { if ($ok) { "OK $n" } else { "FAIL $n"; $script:bad = 1 } }
+"measure change of screen $([W]::Screen(1920, 1080))"; sleep 4; $w = [W]::GetSystemMetrics(0); $h = [W]::GetSystemMetrics(1); "measure screen ${w}x$h"; Check 'the screen is tall enough for this test' ($h -ge 1000)
+function Snap($n) { $i = New-Object Drawing.Bitmap $w, $h; $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $g.Dispose(); $i.Save("$here\shots\$n.png"); $i }
+function Frames { Remove-Item test-state.txt -ErrorAction SilentlyContinue; [void][W]::PostMessage([W]::FindWindow([NullString]::Value, 'WaveDesk hotkey'), 0x8007, 0, 0); for ($i = 0; $i -lt 40 -and -not (Test-Path test-state.txt); $i++) { sleep -Milliseconds 50 }; sleep -Milliseconds 60; $s = "$(Get-Content test-state.txt)"; [int][regex]::Match($s, '(\d+) frames').Groups[1].Value }
+Get-Process SystemPropertiesAdvanced, SystemPropertiesPerformance, WaveDesk -ErrorAction SilentlyContinue | Stop-Process; (New-Object -ComObject Shell.Application).MinimizeAll(); [void][W]::SetCursorPos(1900, 500)
+Set-Content settings.txt "welcomed=1`r`nbg=waves`r`ntheme=night`r`ndock.size=49" -Encoding ascii; Set-Content widgets.txt "clock|S|0|0|glass|white|`r`nquote|M|2|3|dark|white|text=Low%20down`r`nsystem|M|0|4|dark|white|" -Encoding ascii
+$p = Start-Process .\WaveDesk.exe '--awake' -PassThru; sleep 22; $a = Snap '1-ready'
+# white letters inside each widget, by row of the grid
+$ox = [int](($w - ([Math]::Floor(($w - 40 + 14) / 174) * 174 - 14)) / 2); function White($i, $col, $row, $from, $to) { $n = 0; for ($x = $ox + $col * 174 + 10; $x -lt $ox + $col * 174 + 320; $x += 2) { for ($y = 36 + $row * 174 + $from; $y -lt 36 + $row * 174 + $to; $y += 2) { $q = $i.GetPixel($x, $y); if ($q.R -gt 215 -and $q.G -gt 215 -and $q.B -gt 215) { $n++ } } }; $n }
+$q3 = White $a 2 3 90 150; $q4 = White $a 0 4 90 150; "measure white points low in the fourth row $q3, low in the fifth row $q4"; Check 'widgets are whole in the lower rows' ($q3 -gt 20 -and $q4 -gt 20)
+$r0 = Frames; sleep 3; $r1 = Frames; $dy = $h - 40 - 45; $s = [Diagnostics.Stopwatch]::StartNew(); $f0 = Frames; $t0 = $s.Elapsed.TotalSeconds; while ($s.Elapsed.TotalSeconds -lt 4) { [void][W]::SetCursorPos([int]($w / 2 + 250 * [Math]::Sin($s.Elapsed.TotalSeconds * 3)), $dy); sleep -Milliseconds 5 }; $f1 = Frames; $rate = ($f1 - $f0) / ($s.Elapsed.TotalSeconds - $t0)
+"measure pictures a second: resting $([Math]::Round(($r1 - $r0) / 3, 1)), mouse on the dock $([Math]::Round($rate, 1))"; Check 'the dock moves many times a second' ($rate -gt 20)
+[void][W]::SetCursorPos([int]($w / 2), $dy); sleep 1; $b = Snap '2-hover'; $far = 0; $near = 0; for ($x = 6; $x -lt $w; $x += 13) { for ($y = 230; $y -lt $h - 330; $y += 13) { if ($x -lt $ox + 340 -and $y -gt 700) { continue }; $k = $a.GetPixel($x, $y); $m = $b.GetPixel($x, $y); if ([Math]::Abs($k.R - $m.R) + [Math]::Abs($k.G - $m.G) + [Math]::Abs($k.B - $m.B) -gt 24) { $far++ } }; for ($y = $h - 160; $y -lt $h - 50; $y += 5) { if ($a.GetPixel($x, $y) -ne $b.GetPixel($x, $y)) { $near++ } } }
+"measure points changed: dock $near, everywhere else $far"; Check 'the icon under the mouse grows' ($near -gt 60); Check 'the rest of the picture stays whole' ($far -lt 12)
+[void][W]::SetCursorPos(1900, 500); sleep 2; $e0 = Frames; sleep 3; $e1 = Frames; $c = Snap '3-after'; $left = 0; for ($x = 300; $x -lt $w - 300; $x += 3) { for ($y = $h - 200; $y -lt $h - 50; $y += 3) { $k = $a.GetPixel($x, $y); $m = $c.GetPixel($x, $y); if ([Math]::Abs($k.R - $m.R) + [Math]::Abs($k.G - $m.G) + [Math]::Abs($k.B - $m.B) -gt 30) { $left++ } } }
+"measure pictures a second afterwards $([Math]::Round(($e1 - $e0) / 3, 1)), dock points still different $left"; Check 'the dock goes back to rest exactly' ($left -lt 15); Check 'it stops drawing when the mouse leaves' (($e1 - $e0) / 3 -lt 6); $p.Refresh(); Check 'it keeps running' (-not $p.HasExited)
+.\WaveDesk.exe --quit; sleep 2; if (Test-Path log.txt) { 'log:'; Get-Content log.txt -TotalCount 20; $bad = 1 }; exit $bad

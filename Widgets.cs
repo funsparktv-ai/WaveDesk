@@ -50,7 +50,7 @@ class Widget {
 }
 
 partial class Wall {
-    public const int MAXW = 13; const int TH = 660; int TW { get { return w; } }
+    public const int MAXW = 13; int TW { get { return w; } } int TH { get { return h; } }      // widgets can be anywhere on the screen, however tall it is
     public readonly List<Widget> Board = new List<Widget>(); int cols, rows, ox, oy; Bitmap board; string file; IntPtr under; bool dirty = true; public bool Sliding;
     int seenMedia = -1, seenWeather = -1, seenTodo = -1, seenChannel = -1, seenInsta = -1, seenArt = -1;
 

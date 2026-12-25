@@ -25,3 +25,6 @@ my-setup/
 old-test-install/
 moved-shortcuts.txt
 before/
+DockBench.exe
+bench-dock.png
+tests/bench.cmd

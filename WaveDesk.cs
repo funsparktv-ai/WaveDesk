@@ -100,7 +100,7 @@ class Gpu {
 
     public Gpu(IntPtr wnd, int w, int h, int tw, int th, string dir, string first) {
         this.dir = dir;
-        SCD d = new SCD(); d.W = w; d.H = h; d.Fmt = 87; d.SC = 1; d.Usage = 0x20; d.Count = 1; d.Wnd = wnd; d.Windowed = 1;
+        SCD d = new SCD(); d.Effect = 1; d.W = w; d.H = h; d.Fmt = 87; d.SC = 1; d.Usage = 0x20; d.Count = 1; d.Wnd = wnd; d.Windowed = 1;
         int lv, hr = D3D11CreateDeviceAndSwapChain(IntPtr.Zero, 1, IntPtr.Zero, 0x20 | 0x800, IntPtr.Zero, 0, 7, ref d, out swap, out dev, out lv, out ctx);     // with video support when the graphics chip has it
         if (hr < 0) hr = D3D11CreateDeviceAndSwapChain(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, ref d, out swap, out dev, out lv, out ctx); Ok(hr, "device");
         Software = Stand(dev);
@@ -154,7 +154,7 @@ class Gpu {
             Ok(V<FCreateView>(dev, 7)(dev, dockTex, IntPtr.Zero, out dockView), "dock view");
             V<FSetArr>(ctx, 8)(ctx, 1, 1, ref dockView);
         }
-        BitmapData bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        BitmapData bd = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
         update(ctx, dockTex, 0, IntPtr.Zero, bd.Scan0, (uint)bd.Stride, 0); bmp.UnlockBits(bd);
     }
     public void SetClock(Bitmap bmp, Rectangle r) {   // sends only this part of the widget picture
@@ -180,6 +180,12 @@ class Gpu {
         update(ctx, cb, 0, IntPtr.Zero, g.AddrOfPinnedObject(), 0, 0); g.Free();
         omset(ctx, 1, ref rtv, IntPtr.Zero); draw(ctx, 3, 0);
         return present(swap, 0, 0);
+    }
+    // Only one part of the picture again. The rest stays as it was, which is what "sequential" (Effect = 1) promises.
+    [StructLayout(LayoutKind.Sequential)] struct RD { public int Fill, Cull, Ccw, Bias; public float Clamp, Slope; public int Clip, Scissor, Multi, Lines; } delegate int FRaster(IntPtr t, ref RD d, out IntPtr o); delegate void FSetRaster(IntPtr t, IntPtr s); delegate void FScissor(IntPtr t, uint n, ref N.RC r); IntPtr cutter;
+    public int Frame(float[] c, Rectangle part) {
+        if (cutter == IntPtr.Zero) { RD d = new RD(); d.Fill = 3; d.Cull = 1; d.Clip = 1; d.Scissor = 1; Ok(V<FRaster>(dev, 22)(dev, ref d, out cutter), "part of a picture"); }
+        N.RC r; r.L = part.Left; r.T = part.Top; r.R = part.Right; r.B = part.Bottom; V<FScissor>(ctx, 45)(ctx, 1, ref r); V<FSetRaster>(ctx, 43)(ctx, cutter); try { return Frame(c); } finally { V<FSetRaster>(ctx, 43)(ctx, IntPtr.Zero); }
     }
     public static void Compile(string dir) {
         string sh = Path.Combine(dir, "shaders"), common = File.ReadAllText(Path.Combine(sh, "common.hlsl")), glass = File.ReadAllText(Path.Combine(sh, "glass.hlsl"));
@@ -259,6 +265,11 @@ partial class Wall : NativeWindow {
         Daylight(FixedHour >= 0 ? FixedHour : th == "dawn" ? 6.8 : th == "day" ? 12 : th == "dusk" ? 17.7 : th == "night" ? 0 : DateTime.Now.TimeOfDay.TotalHours);
         c[240] = Cfg.On("sky.aurora", true) ? Math.Max(0, starWeight - 0.12f) : 0; c[3] = Cfg.On("sky.stars", true) ? starWeight : 0;
         Frames++; int hr = gpu.Frame(c); if (hr < 0) throw new Exception("present failed: 0x" + hr.ToString("X8"));
+    }
+    // The dock moved. The scene takes its own steps, about 30 a second; between those only the strip around the dock is drawn.
+    public void DrawDock(Rectangle part, bool run) {
+        if (Lively || TilesDue || need || (run && (DateTime.UtcNow - last).TotalMilliseconds > 29)) { Draw(run); return; }
+        part.Intersect(new Rectangle(0, 0, w, h)); if (part.Width <= 0 || part.Height <= 0) return; Frames++; int hr = gpu.Frame(c, part); if (hr < 0) throw new Exception("present failed: 0x" + hr.ToString("X8"));
     }
     void Sky(DateTime now) {   // mouse drift and shooting stars
         float mx = 0, my = 0; if (Cfg.On("sky.mouse", true)) { N.PT p; N.GetCursorPos(out p); mx = Math.Max(-1, Math.Min(1, p.X * 2f / w - 1)); my = Math.Max(-1, Math.Min(1, p.Y * 2f / h - 1)); }
@@ -466,13 +477,13 @@ class Panel2 : NativeWindow {
 // The glass dock. The wallpaper draws it; this window is invisible and only catches the mouse.
 class Dock {
     const string GEAR = "Settings and widgets", FIND = "Search"; int ICON = 52; const int GAP = 14, PADX = 16, PADY = 12, OVER = 72, SIDE = 90; const float GROW = 0.42f, REACH = 125;
-    class Item { public string Path, Name; public bool Dir; public Bitmap Img; public DateTime Launched = DateTime.MinValue; public bool Live; }
+    class Item { public string Path, Name; public bool Dir; public Bitmap Img, Quick; public DateTime Launched = DateTime.MinValue; public bool Live; }
     readonly List<Item> items = new List<Item>(); readonly string dir, desktop; readonly Rectangle wa; Rectangle win; Bitmap canvas; public Rectangle Win { get { return win; } } public Bitmap Canvas { get { return canvas; } }
     float amt, mx; int hot = -1; string signature = null; float[] xs, ws; public RectangleF Plate; public bool Visible;
 
     public Dock(string dir, string desktop, IntPtr parent) {
         this.dir = dir; this.desktop = desktop; wa = Screen.PrimaryScreen.WorkingArea;
-        hit = new Catch("WaveDesk dock", parent, true); hit.Hit = Clicked; hit.CanDrop = delegate(Point p) { int k = At(p); dragged = DateTime.UtcNow; return k >= 0 && items[k].Dir; }; hit.Dropped = Dropped;
+        hit = new Catch("WaveDesk dock", parent, true); hit.Hit = Clicked; hit.Hovered = delegate { Program.DockTouched(); }; hit.CanDrop = delegate(Point p) { int k = At(p); dragged = DateTime.UtcNow; return k >= 0 && items[k].Dir; }; hit.Dropped = Dropped;
     }
     readonly Catch hit; IntPtr Handle { get { return hit.Handle; } }
     static string Find(string name, string desktop) {
@@ -494,11 +505,11 @@ class Dock {
     }
     public bool Refresh() {   // cheap check, rebuilds only when something changed
         List<string> n = Names(); int size = Math.Max(40, Math.Min(68, (int)Cfg.Num("dock.size", 52))); while (size > 36 && n.Count * (size + GAP) > wa.Width - 160) size -= 2; string sig = size + "|" + string.Join("|", n.ToArray()); if (sig == signature) return false; signature = sig; ICON = size; hot = -1; amt = 0;
-        foreach (Item i in items) if (i.Img != null) i.Img.Dispose(); items.Clear();
-        foreach (string x in n) { Item i = new Item(); i.Name = x; i.Path = Find(x, desktop); i.Dir = Directory.Exists(i.Path); try { i.Img = Tile(i); } catch (Exception e) { Program.Log(e); } items.Add(i); }
+        foreach (Item i in items) { if (i.Img != null) i.Img.Dispose(); if (i.Quick != null) i.Quick.Dispose(); } items.Clear();
+        foreach (string x in n) { Item i = new Item(); i.Name = x; i.Path = Find(x, desktop); i.Dir = Directory.Exists(i.Path); try { i.Img = Tile(i); i.Quick = Sprite(i.Img); } catch (Exception e) { Program.Log(e); } items.Add(i); }
         int w = Math.Min(wa.Width, items.Count * (ICON + GAP) - GAP + PADX * 2 + SIDE * 2), h = ICON + PADY * 2 + OVER;
         win = new Rectangle(wa.Left + (wa.Width - w) / 2, wa.Bottom - 10 - h, w, h);
-        if (canvas != null) canvas.Dispose(); canvas = new Bitmap(w, h, PixelFormat.Format32bppArgb); Layout(); Paint(); if (Visible) Place(); return true;
+        if (canvas != null) canvas.Dispose(); canvas = new Bitmap(w, h, PixelFormat.Format32bppPArgb); Layout(); Paint(); if (Visible) Place(); return true;
     }
     Bitmap Tile(Item it) {   // every icon becomes the same rounded square
         string custom = System.IO.Path.Combine(dir, "icons\\dock\\" + it.Name + ".png"); const int S = 160;
@@ -520,6 +531,12 @@ class Dock {
         }
         return b;
     }
+    // While the dock moves, every icon is drawn at a new size many times a second. From the big picture that took most of a refresh, so each has a copy at the largest size it reaches, with its shadow.
+    int SP { get { return (int)Math.Ceiling(ICON * (1 + GROW)); } }
+    Bitmap Sprite(Bitmap big) {
+        int s = SP; Bitmap b = new Bitmap(s + 2, s + 6, PixelFormat.Format32bppPArgb); using (Graphics g = Graphics.FromImage(b)) { Fine(g); using (GraphicsPath p = Panel2.Round(new RectangleF(2, 5.2f, s - 2, s), s * 0.235f)) using (Brush sh = new SolidBrush(Color.FromArgb(46, 0, 0, 20))) g.FillPath(sh, p); g.DrawImage(big, new RectangleF(1, 1, s, s)); } return b;
+    }
+    static void Fine(Graphics g) { g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; }
     void Layout() {
         int n = items.Count; xs = new float[n]; ws = new float[n]; float full = n * (ICON + GAP) - GAP, left = win.Width / 2f - full / 2, sum = 0;
         for (int i = 0; i < n; i++) {
@@ -574,21 +591,25 @@ class Dock {
         if (!Visible || items.Count == 0) return false;
         N.PT q; q.X = p.X; q.Y = p.Y; bool over = Plate.Contains(p) && (N.WindowFromPoint(q) == Handle || (DateTime.UtcNow - dragged).TotalMilliseconds < 200); int was = hot; float wasAmt = amt, wasMx = mx;
         hot = -1; if (over) { float lx = p.X - win.X; for (int i = 0; i < items.Count; i++) if (lx >= xs[i] - GAP / 2 && lx < xs[i] + ws[i] + GAP / 2) hot = i; }
-        if (over) mx = amt < 0.05f ? p.X - win.X : mx + (p.X - win.X - mx) * 0.55f;
-        float goal = over || hold ? 1 : 0; amt += (goal - amt) * 0.24f; if (Math.Abs(goal - amt) < 0.012f) amt = goal; if (Math.Abs(p.X - win.X - mx) < 0.4f && over) mx = p.X - win.X;
+        // by the clock, not by the picture: the same speed on every PC
+        double now = Motion.Now, dt = Math.Max(0.002, Math.Min(0.05, now - ticked)); ticked = now;
+        if (over) mx = amt < 0.05f ? p.X - win.X : mx + (p.X - win.X - mx) * (float)(1 - Math.Exp(-dt * 53));
+        float goal = over || hold ? 1 : 0; amt += (goal - amt) * (float)(1 - Math.Exp(-dt * 18.3)); if (Math.Abs(goal - amt) < 0.012f) amt = goal; if (Math.Abs(p.X - win.X - mx) < 0.4f && over) mx = p.X - win.X;
         bool bounce = false; foreach (Item i in items) if ((DateTime.UtcNow - i.Launched).TotalMilliseconds < 900) bounce = true;
         bounce |= Arriving; if (was == hot && wasAmt == amt && wasMx == mx && !bounce && !settle) return false;
         settle = bounce; Layout(); Paint(); return true;
     }
-    bool settle;
+    bool settle; double ticked; public Rectangle Reach { get { Rectangle r = win; r.Inflate(50, 50); return r; } }      // everything a moving dock can touch
     void Paint() {
         using (Graphics g = Graphics.FromImage(canvas)) {
-            g.Clear(Color.Transparent); g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            // standing still it is drawn once, with the best quality
+            bool rest = amt == 0 && !settle && !Arriving; float full = SP; g.Clear(Color.Transparent); Fine(g); if (!rest) g.InterpolationMode = InterpolationMode.Bilinear;
             for (int i = 0; i < items.Count; i++) {
                 if (items[i].Img == null) continue; double ms = (DateTime.UtcNow - items[i].Launched).TotalMilliseconds;
                 float hop = ms < 900 ? (float)(Math.Abs(Math.Sin(ms / 900 * Math.PI * 2)) * 16 * (1 - ms / 1100)) : 0, y = win.Height - PADY - ws[i] - hop; if (Arriving) y += (1 - Motion.Pop((float)((Motion.Now - bornAt - i * 0.045) / 0.5))) * (ICON + 44);
+                float z = ws[i] / full; if (!rest && items[i].Quick != null) g.DrawImage(items[i].Quick, new RectangleF(xs[i] - z, y - z, (full + 2) * z, (full + 6) * z)); else {
                 using (GraphicsPath sp = Panel2.Round(new RectangleF(xs[i] + 1, y + 3, ws[i] - 2, ws[i]), ws[i] * 0.235f)) using (Brush sh = new SolidBrush(Color.FromArgb(46, 0, 0, 20))) g.FillPath(sh, sp);
-                g.DrawImage(items[i].Img, new RectangleF(xs[i], y, ws[i], ws[i]));
+                g.DrawImage(items[i].Img, new RectangleF(xs[i], y, ws[i], ws[i])); }
                 if (items[i].Live) using (Brush dot = new SolidBrush(Color.FromArgb(235, 255, 255, 255))) { float dw = 4.5f + Math.Max(0, ws[i] - ICON) * 0.42f; using (GraphicsPath dp = Look.Round(new RectangleF(xs[i] + ws[i] / 2 - dw / 2, win.Height - 8.2f, dw, 4.5f), 2.2f)) g.FillPath(dot, dp); }
             }
             if (hot >= 0 && !items[hot].Dir && amt > 0.5f) using (Font f = new Font("Segoe UI Semibold", 13, GraphicsUnit.Pixel)) {
@@ -749,7 +770,7 @@ static class Program {
         frame.Tick += delegate {
             if (wall.Software) { if (wall.Lively && frame.Interval > 60) frame.Interval = 60; } else if (wall.Sliding && frame.Interval != 15) frame.Interval = 15; else if (wall.Lively && frame.Interval > 28) frame.Interval = 28;
             bool run = !userPause && !Still && !covered && !locked && wall.Moves;
-            if (locked || covered || GameOn || (!run && !wall.Due && !wall.Lively)) return;
+            if (locked || covered || GameOn || beating || (!run && !wall.Due && !wall.Lively)) return;
             try { wall.Draw(run); fails = 0; } catch (Exception e) { Log(e); if (++fails > 3) Relaunch(); }
         };
         hover.Tick += delegate { try { Hover(); } catch (Exception e) { Log(e); } int pace = panel.Busy || dockMoving ? (wall.Software ? 40 : 15) : covered || locked ? 250 : 40; if (hover.Interval != pace) hover.Interval = pace; };
@@ -846,6 +867,7 @@ static class Program {
         dock.Show(on); Plate();
     }
     static void Plate() { wall.SetDock(dock); }
+    public static void DockTouched() { if (dock != null && main != null && !beating && !GameOn) try { DockStep(Fake ?? Cursor.Position); } catch (Exception e) { Log(e); } }      // no waiting for the next look at the mouse
 
     static bool Covered() {   // is something maximised or full screen on top of the desktop?
         if (ScreenOff) return true; if (awake) return false; Rectangle wa = Screen.PrimaryScreen.WorkingArea; bool hit = false; int left = GX * GY; Array.Clear(seen, 0, seen.Length); IntPtr desk = N.GetAncestor(wall.Front, 2);
@@ -878,12 +900,25 @@ static class Program {
     static double Idle() { N.LII l = new N.LII(); l.Size = 8; return N.GetLastInputInfo(ref l) ? (uint)(Environment.TickCount - (int)l.Time) / 1000.0 : 0; }
     public static Point? Fake; public static bool FakeDown;   // tests can pretend where the mouse is and what is held (only with --awake)
     public static void Pretend(int what, long at) { if (!awake) return; if ((what & 4) != 0) Fake = null; else Fake = new Point((short)(at & 0xffff), (short)((at >> 16) & 0xffff)); FakeDown = (what & 1) != 0; GlassWindow.FakeCtrl = (what & 2) != 0; }
+    // While the dock moves it follows the screen's own refresh. A timer can only do steps of 16 ms, and often misses one.
+    static volatile bool beating, queued; static bool held; static readonly AutoResetEvent go = new AutoResetEvent(false); static Thread pulse; [DllImport("dwmapi.dll")] static extern int DwmFlush();
+    static void DockStep(Point p) {
+        bool moving = dock.Tick(p, held); dockMoving = moving; if (moving) { Plate(); if (!locked && !covered) wall.DrawDock(dock.Reach, !userPause && !Still && wall.Moves); }
+        if (moving == beating || (wall.Software && !awake)) return; beating = moving; if (!moving) return;
+        if (pulse == null) { pulse = new Thread(Pulse); pulse.IsBackground = true; pulse.Start(); } go.Set();
+    }
+    static void Pulse() {
+        while (true) {
+            if (!beating) go.WaitOne(); if (DwmFlush() != 0) Thread.Sleep(15); if (!beating || queued) continue; queued = true;
+            try { main.BeginInvoke((Action)delegate { queued = false; if (!beating) return; try { DockStep(Fake ?? Cursor.Position); } catch (Exception e) { beating = false; Log(e); } }); } catch (InvalidOperationException) { return; }
+        }
+    }
     static void Hover() {
         N.PT q; if (!N.GetCursorPos(out q)) return; Point p = Fake ?? new Point(q.X, q.Y);
         int left = N.GetAsyncKeyState(1); bool down = (left & 0x8000) != 0; Clicked = down || (left & 1) != 0;      // the low bit means: pressed since we last asked
         DeskMenu.Listen(!covered && !locked && !GameOn && !awake && Cfg.On("desk.menu", true) && DeskMenu.Desktop(N.WindowFromPoint(q)));
         Rectangle src = panel.Source; RectangleF plate = dock.Plate; bool keep = panel.Open && dock.Visible && src.Bottom >= plate.Bottom - 2;
-        bool moving = dock.Tick(p, keep); if (moving) { Plate(); if (!locked && !covered) wall.Draw(!userPause); } dockMoving = moving;
+        held = keep; if (!beating) DockStep(p);
         panel.Tick(p);
         if (dock.Visible) {   // hovering a folder in the dock opens its panel after a short rest
             string f = dock.HotFolder; if (f != wantOld) { wantOld = want = f; wantAt = DateTime.UtcNow; }
