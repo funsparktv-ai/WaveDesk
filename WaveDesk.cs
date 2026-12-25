@@ -101,6 +101,7 @@ class Gpu {
         SCD d = new SCD(); d.W = w; d.H = h; d.Fmt = 87; d.SC = 1; d.Usage = 0x20; d.Count = 1; d.Wnd = wnd; d.Windowed = 1;
         int lv, hr = D3D11CreateDeviceAndSwapChain(IntPtr.Zero, 1, IntPtr.Zero, 0x20 | 0x800, IntPtr.Zero, 0, 7, ref d, out swap, out dev, out lv, out ctx);     // with video support when the graphics chip has it
         if (hr < 0) hr = D3D11CreateDeviceAndSwapChain(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, ref d, out swap, out dev, out lv, out ctx); Ok(hr, "device");
+        Software = Stand(dev);
         IntPtr back; Guid t2d = new Guid("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
         Ok(V<FGetBuffer>(swap, 9)(swap, 0, ref t2d, out back), "back buffer");
         Ok(V<FCreateView>(dev, 9)(dev, back, IntPtr.Zero, out rtv), "target"); Marshal.Release(back);
@@ -116,6 +117,14 @@ class Gpu {
         V<FTopo>(ctx, 24)(ctx, 4);
         VP vp = new VP(); vp.W = w; vp.H = h; vp.Max = 1; V<FViewport>(ctx, 44)(ctx, 1, ref vp);
         present = V<FPresent>(swap, 8); draw = V<FDraw>(ctx, 13); update = V<FUpdate>(ctx, 48); omset = V<FOMSet>(ctx, 33);
+    }
+    // With no working graphics card (a virtual machine, a missing driver) Windows quietly hands over "Microsoft Basic Render Driver", where the processor draws every picture.
+    public readonly bool Software; delegate int FQuery(IntPtr t, ref Guid iid, out IntPtr o); delegate int FAdapter(IntPtr t, out IntPtr o); delegate int FDesc(IntPtr t, IntPtr d);
+    static bool Stand(IntPtr dev) {
+        IntPtr dx = IntPtr.Zero, ad = IntPtr.Zero, m = Marshal.AllocHGlobal(512); try {
+            Guid g = new Guid("54ec77fa-1377-44e6-8c32-88fd5f44c84c"); if (V<FQuery>(dev, 0)(dev, ref g, out dx) < 0 || V<FAdapter>(dx, 7)(dx, out ad) < 0 || V<FDesc>(ad, 8)(ad, m) < 0) return false;
+            return Marshal.ReadInt32(m, 256) == 0x1414 && Marshal.ReadInt32(m, 260) == 0x8c;
+        } finally { if (ad != IntPtr.Zero) Marshal.Release(ad); if (dx != IntPtr.Zero) Marshal.Release(dx); Marshal.FreeHGlobal(m); }
     }
     [StructLayout(LayoutKind.Sequential)] struct SMP { public int Filter, U, V, W; public float Bias; public int Aniso, Cmp; public float B0, B1, B2, B3, Min, Max; } delegate int FCreateSampler(IntPtr t, ref SMP d, out IntPtr o);
     public void SetScene(string name) {   // each background is its own small shader; only the one in use is loaded
@@ -697,7 +706,7 @@ static class Program {
     static void Run(bool again) {
         if (again) Thread.Sleep(3000);
         for (int i = 0; i < 60 && N.FindWindow("Progman", null) == IntPtr.Zero; i++) Thread.Sleep(500);
-        Music.Init(dir); wall = new Wall(Screen.PrimaryScreen.Bounds, dir); panel = new Panel2();
+        Music.Init(dir); wall = new Wall(Screen.PrimaryScreen.Bounds, dir); if (wall.Software) Motion.Off = true; panel = new Panel2();
         IntPtr under = wall.Front; dock = new Dock(dir, desktop, under); dock.Refresh();
         wall.OpenBoard(dir, under, (int)(dock.Plate.Height > 0 ? dock.Plate.Top : Screen.PrimaryScreen.WorkingArea.Bottom - 86));
         search = new Search(desktop); game = new GameMode(); settings = new SettingsWindow(); todo = new TodoWindow(); editor = new WidgetEditor(); gallery = new Gallery(); layouts = new LayoutsWindow(); guide = new Guide(); system = new SystemWindow(); back = new BackWindow(dir); toast = new Toast(); update = new UpdateWindow(); main = new Control(); main.CreateControl(); IntPtr mh = main.Handle; Bots.Warm(desktop); key = new Hotkey(delegate { search.Start(null, null); }); HotkeyName = key.Register(); DeskMenu.Start(key.Handle); Taskbar.Keep(); Media.Start();
@@ -721,12 +730,12 @@ static class Program {
         System.Windows.Forms.Timer frame = new System.Windows.Forms.Timer(), hover = new System.Windows.Forms.Timer(), check = new System.Windows.Forms.Timer();
         frame.Interval = 28; hover.Interval = 50; check.Interval = 700;
         frame.Tick += delegate {
-            if (wall.Sliding && frame.Interval != 15) frame.Interval = 15; else if (wall.Lively && frame.Interval > 28) frame.Interval = 28;
-            bool run = !userPause && !covered && !locked && wall.Moves;
+            if (wall.Software) { if (wall.Lively && frame.Interval > 60) frame.Interval = 60; } else if (wall.Sliding && frame.Interval != 15) frame.Interval = 15; else if (wall.Lively && frame.Interval > 28) frame.Interval = 28;
+            bool run = !userPause && !Still && !covered && !locked && wall.Moves;
             if (locked || covered || GameOn || (!run && !wall.Due && !wall.Lively)) return;
             try { wall.Draw(run); fails = 0; } catch (Exception e) { Log(e); if (++fails > 3) Relaunch(); }
         };
-        hover.Tick += delegate { try { Hover(); } catch (Exception e) { Log(e); } int pace = panel.Busy || dockMoving ? 15 : covered || locked ? 250 : 40; if (hover.Interval != pace) hover.Interval = pace; };
+        hover.Tick += delegate { try { Hover(); } catch (Exception e) { Log(e); } int pace = panel.Busy || dockMoving ? (wall.Software ? 40 : 15) : covered || locked ? 250 : 40; if (hover.Interval != pace) hover.Interval = pace; };
         check.Tick += delegate {
             if (!N.IsWindow(wall.Handle)) { Relaunch(); return; }
             if (preload && !panel.Busy) try { preload = Panel2.PreloadOne(desktop); } catch (Exception e) { preload = false; Log(e); }
@@ -743,14 +752,26 @@ static class Program {
             // Every comment here sits above its line: one at the end of a line once swallowed the code after it.
             // Windows' timer moves in steps of about 16 ms, so 28 lands on two steps every time: a steady 30 or so pictures a second. On battery, or when nobody has touched the PC for 3 minutes, half of that.
             int want = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline || Idle() > 180 ? 60 : 28;
-            if (userPause || !wall.Moves) want = 100;
-            if (wall.Lively) want = 28;
-            if (wall.Sliding) want = 15;
+            if (wall.Software) { Ease(); want = Math.Max(want, soft); }
+            if (userPause || Still || !wall.Moves) want = 100;
+            if (wall.Lively) want = wall.Software ? 60 : 28;
+            if (wall.Sliding) want = wall.Software ? 60 : 15;
             if (locked || covered) want = 1000;
             if (frame.Interval != want) frame.Interval = want;
         };
         Update.Start(dir); WatchFull(); frame.Start(); hover.Start(); check.Start();
         Application.Run();
+    }
+    // Without a graphics card the background may use about a seventh of the processor. This measures what one picture costs and picks the speed to match.
+    // Where not even four pictures a second fit, the scene stays still and only the widgets are drawn again. A new background gets a new chance.
+    static bool still; static int soft = 125, heavy, framesAt; static double cpuAt; static DateTime softAt = DateTime.MaxValue; static string softFor; static bool Still { get { return still && softFor == Back.Id; } }
+    static double Cpu() { using (Process p = Process.GetCurrentProcess()) return p.TotalProcessorTime.TotalMilliseconds; }
+    static void Ease() {
+        DateTime n = DateTime.UtcNow; if (softFor != Back.Id) { softFor = Back.Id; still = false; soft = 125; heavy = 0; softAt = n.AddSeconds(5); framesAt = -1; return; }
+        if (still || userPause || covered || locked || GameOn || !wall.Moves || wall.Sliding || panel.Busy) { framesAt = -1; softAt = n.AddSeconds(1); return; }
+        if (n < softAt) return; if (framesAt < 0) { framesAt = wall.Frames; cpuAt = Cpu(); softAt = n.AddSeconds(3); return; }
+        double cpu = Cpu(), one = (cpu - cpuAt) / Math.Max(1, wall.Frames - framesAt), fit = 150.0 * Environment.ProcessorCount / Math.Max(1, one); soft = (int)Math.Max(66, Math.Min(250, 1000 / fit)); framesAt = -1; softAt = n;
+        if (fit >= 4) heavy = 0; else if (++heavy >= 2) { still = true; if (!Cfg.On("soft.told", false)) { Cfg.Set("soft.told", true); tray.ShowBalloonTip(8000, "Background paused", "This PC has no working graphics card, so WaveDesk keeps the picture still to stay fast.", ToolTipIcon.None); } }
     }
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
     // Windows answers this one through the taskbar, so it waits for as long as the taskbar is stuck. On its own thread it can't take the dock with it.
@@ -785,7 +806,7 @@ static class Program {
     public static void Bench() { wall.Bench(dir); }
     public static void Report() {   // tests, only with --awake: write down what is playing, and take in a video named in test-video.txt
         if (!awake) return; string v = Path.Combine(dir, "test-video.txt"); if (File.Exists(v)) { string f = File.ReadAllText(v).Trim(); File.Delete(v); TakeVideo(f); }
-        File.WriteAllText(Path.Combine(dir, "test-state.txt"), "background " + Back.Id + ", " + wall.About + ", music " + Music.On + " at " + Music.Time.ToString("0.0") + " s, level " + Music.Level.ToString("0.000") + ", from video " + Music.FromVideo + ", busy " + Back.Busy + " " + Back.Done + "%, status: " + Back.Status + Music.Status);
+        File.WriteAllText(Path.Combine(dir, "test-state.txt"), "background " + Back.Id + ", software " + wall.Software + " still " + Still + " pause " + soft + " ms, " + wall.About + ", music " + Music.On + " at " + Music.Time.ToString("0.0") + " s, level " + Music.Level.ToString("0.000") + ", from video " + Music.FromVideo + ", busy " + Back.Busy + " " + Back.Done + "%, status: " + Back.Status + Music.Status);
     }
     public static void DockMenu() { dock.TestMenu(); }
     public static void Shot() {   // WaveDesk's own picture of itself: wallpaper, dock, tiles and any open WaveDesk window

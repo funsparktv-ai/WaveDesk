@@ -105,6 +105,7 @@ static class Back {
 
 partial class Wall {
     Player clip; string shown = "", stamp = ""; bool need = true; DateTime looked, calm; public bool Moves { get { return clip != null || Back.Now.Moves && Back.Set; } }
+    public bool Software { get { return gpu.Software; } }
     public bool Filming { get { return clip != null; } } public bool Due { get { return need || TilesDue; } }
     public int Frames; public string About { get { return Frames + " frames, " + (clip == null ? "no video" : "video " + clip.Native.Width + "x" + clip.Native.Height + " at " + clip.Time.ToString("0.0") + " s"); } }
     public void Background() {   // switch to the chosen background
