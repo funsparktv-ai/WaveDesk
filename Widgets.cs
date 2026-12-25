@@ -69,7 +69,7 @@ partial class Wall {
         return x.Type == "search" ? new PointF((w - x.W) / 2, oy) : new PointF(ox + x.Col * Widget.STEP, oy + x.Row * Widget.STEP);
     }
     PointF Keep(Widget x, float px, float py) { Rectangle wa = Screen.PrimaryScreen.WorkingArea; return new PointF(Math.Max(0, Math.Min(w - x.W, px)), Math.Max(0, Math.Min(wa.Bottom - x.H, py))); }
-    bool Put(Widget x) { return (Loose && x.Opt("at", "") != "") || Fits(x, x.Col, x.Row) || Place(x); }
+    bool Put(Widget x) { return (Loose && (x.Opt("at", "") != "" || (x.Col >= 0 && x.Row >= 0 && x.Col + x.CW <= cols && x.Row + x.CH <= rows))) || Fits(x, x.Col, x.Row) || Place(x); }
     public void SetLoose(bool on) {
         if (on == Loose) return; if (!on) Remember(); Cfg.Set("widgets.free", on); if (!on) {      // back on the grid: everyone goes to the closest free place
             List<Widget> all = new List<Widget>(Board); Board.Clear(); List<Widget> lost = new List<Widget>(); foreach (Widget x in all) { x.O.Remove("at"); if (Close(x)) Board.Add(x); else lost.Add(x); } foreach (Widget x in lost) { Board.Add(x); Drop(x); } if (lost.Count > 0) Program.Offer(lost.Count == 1 ? "1 widget had no room" : lost.Count + " widgets had no room"); }
@@ -181,8 +181,8 @@ partial class Wall {
         Sliding = slide; if (!all && part.IsEmpty) return; if (board == null) board = new Bitmap(TW, TH, PixelFormat.Format32bppArgb);
         if (all) part = new Rectangle(0, 0, TW, TH); else part.Intersect(new Rectangle(0, 0, TW, TH));
         using (Graphics g = Graphics.FromImage(board)) { g.SetClip(part); g.Clear(Color.Transparent); foreach (Widget x in Everything()) Stamp(g, x, part, false); foreach (Widget x in leaving) Stamp(g, x, part, true); }
-        for (int i = 0; i < MAXW; i++) { int gone = i - Board.Count; Widget x = bar != null && i == MAXW - 1 ? bar : gone < 0 ? Board[i] : gone < leaving.Count ? leaving[gone] : null; if (x == bar) gone = -1; SetGlass(i, x == null || x.Tint == "none" ? RectangleF.Empty : Place(x, gone >= 0)); float[] q = Widget.TintOf(x == null ? "" : x.Tint); for (int j = 0; j < 4; j++) c[92 + i * 4 + j] = q[j]; }
-        c[11] = Math.Min(MAXW, Board.Count + leaving.Count); gpu.SetClock(board, part);     // when nothing moved, only the changed part is sent
+        for (int i = 0; i < MAXW; i++) { int k = bar == null ? i : i - 1, gone = k - Board.Count; Widget x = k < 0 ? bar : gone < 0 ? Board[k] : gone < leaving.Count ? leaving[gone] : null; SetGlass(i, x == null || x.Tint == "none" ? RectangleF.Empty : Place(x, gone >= 0)); float[] q = Widget.TintOf(x == null ? "" : x.Tint); for (int j = 0; j < 4; j++) c[92 + i * 4 + j] = q[j]; }
+        c[11] = Math.Min(MAXW, Board.Count + leaving.Count + (bar == null ? 0 : 1)); gpu.SetClock(board, part);     // when nothing moved, only the changed part is sent
     }
 }
 

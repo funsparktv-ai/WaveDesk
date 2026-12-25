@@ -29,7 +29,7 @@ class Catch : Control {
     protected override CreateParams CreateParams { get { CreateParams c = base.CreateParams; c.Parent = parent; c.Style = 0x40000000; c.ExStyle = 0x80000 | 0x08000000; return c; } }
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); N.SetLayeredWindowAttributes(Handle, 0, 1, 2); }
     public Action<Point> Dragging; public Action DragDone; Point down; bool held, drag;
-    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left && Dragging != null) { down = Cursor.Position; held = true; drag = false; } }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left && Dragging != null) { down = PointToScreen(e.Location); held = true; drag = false; } }
     protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); if (!held) return; Point p = Cursor.Position; if (!drag && Math.Abs(p.X - down.X) + Math.Abs(p.Y - down.Y) > 7) { drag = true; Dragging(down); } if (drag) Dragging(p); }
     public Action<bool> Hovered; protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); if (Hovered != null) Hovered(true); } protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (Hovered != null) Hovered(false); }
     protected override void OnMouseCaptureChanged(EventArgs e) { base.OnMouseCaptureChanged(e); if (drag) { drag = held = false; DragDone(); } }

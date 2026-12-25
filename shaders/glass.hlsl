@@ -8,7 +8,7 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
         int i = k == (int)count ? 13 : k;                              // the widgets in use, then the dock
         if (glass[i].z <= 0) continue;
         float2 far = abs(p - glass[i].xy) - glass[i].zw; if (max(far.x, far.y) > 46) continue;   // nowhere near this one
-        float r = i == 13 ? glass[i].w * 0.64 : 29;
+        float r = i == 13 ? glass[i].w * 0.64 : min(29, glass[i].w);
         float2 q = abs(p - glass[i].xy) - (glass[i].zw - r);
         float sd = length(max(q, 0)) + min(max(q.x, q.y), 0) - r;
         if (sd < 0.5) {
