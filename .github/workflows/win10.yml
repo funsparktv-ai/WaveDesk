@@ -49,18 +49,15 @@ jobs:
   overlay:
     strategy:
       fail-fast: false
-      matrix: { kind: [none, through, solid, nvidia], code: [new, old] }
+      matrix: { kind: [none, through, solid, nvidia] }
     runs-on: windows-2022
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - if: matrix.code == 'old'      # the version the laptop had, to see that the test really catches it
-        run: git checkout 1ed65f9 -- WaveDesk.cs
       - run: .\build.cmd
         shell: cmd
       - run: ./tests/overlay.ps1 -Kind ${{ matrix.kind }}
         shell: powershell
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "overlay-${{ matrix.kind }}-${{ matrix.code }}", path: shots }
+        with: { name: "overlay-${{ matrix.kind }}", path: shots }
