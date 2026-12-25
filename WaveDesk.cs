@@ -33,6 +33,8 @@ static partial class N {
     [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out PT p);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint f);
     [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(PT p);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
     [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int k);
@@ -792,7 +794,12 @@ static class Program {
     // Windows answers this one through the taskbar, so it waits for as long as the taskbar is stuck. On its own thread it can't take the dock with it.
     static volatile bool full2;
     static void WatchFull() { Thread t = new Thread(delegate() { while (true) { try { full2 = Full(); } catch { } Thread.Sleep(700); } }); t.IsBackground = true; t.Start(); }
-    static bool Full() { int s; return SHQueryUserNotificationState(out s) == 0 && (s == 2 || s == 3 || s == 4); }     // a game, a film or a presentation fills the screen
+    // A game, a film or a presentation fills the screen. Windows also says "busy" (2) for an invisible overlay, so then the window in front has to fill the screen too.
+    static bool Full() { int s; return SHQueryUserNotificationState(out s) == 0 && Full(s, N.GetForegroundWindow()); }
+    static bool Full(int s, IntPtr h) {
+        if (s != 2) return s == 3 || s == 4; if (h == IntPtr.Zero || !N.IsWindowVisible(h)) return false; string c = N.Class(h); if (c == "Progman" || c == "WorkerW" || Glassy(h, N.GetWindowLong(h, -20))) return false;
+        N.RC r; N.GetWindowRect(h, out r); Rectangle b = Screen.FromHandle(h).Bounds; return r.L <= b.Left && r.T <= b.Top && r.R >= b.Right && r.B >= b.Bottom;
+    }
     public static bool FoldersMissing { get { return Sorter.Missing(desktop); } }
     public static void SetUpFolders() { Say("Sorting your apps into folders\u2026"); Sorter.SetUp(dir, desktop, delegate(int f, int n) { OnMain(delegate { dock.Refresh(); Plate(); preload = true; Say(f == 0 ? "No folders were needed" : n + " apps sorted into " + f + " new folders"); }); }); }
     static void Shell(string s) { try { Process.Start(new ProcessStartInfo(s) { UseShellExecute = true }); } catch (Exception e) { Log(e); } }
@@ -842,19 +849,26 @@ static class Program {
 
     static bool Covered() {   // is something maximised or full screen on top of the desktop?
         if (ScreenOff) return true; if (awake) return false; Rectangle wa = Screen.PrimaryScreen.WorkingArea; bool hit = false; int left = GX * GY; Array.Clear(seen, 0, seen.Length); IntPtr desk = N.GetAncestor(wall.Front, 2);
+        // Whatever else is open: with the mouse on the desktop, somebody can see it.
+        N.PT at; if (N.GetCursorPos(out at) && N.GetAncestor(N.WindowFromPoint(at), 2) == desk) return false;
         N.EnumWindows(delegate(IntPtr h, IntPtr l) {
             // Windows go from front to back, so anything after the desktop is behind it. After Windows + D that is where a full-screen game sits.
             if (h == desk) return false;
             if (!N.IsWindowVisible(h) || N.IsIconic(h)) return true;
             N.RC r; N.GetWindowRect(h, out r);
             bool full = r.L <= wa.Left && r.T <= wa.Top && r.R >= wa.Right && r.B >= wa.Bottom; int ex = N.GetWindowLong(h, -20);
-            if ((ex & 0x20) != 0 || (!full && (ex & 0x80000) != 0)) return true;       // click-through overlays, and see-through windows that don't fill the screen
+            if ((!full && (ex & 0x80000) != 0) || Glassy(h, ex)) return true;
             int cloak; if (N.DwmGetWindowAttribute(h, 14, out cloak, 4) == 0 && cloak != 0) return true;
             string c = N.Class(h); if (c == "Progman" || c == "WorkerW") return true;
             if (full) { hit = true; return false; }
             N.RC v; if (N.DwmGetWindowAttribute(h, 9, out v, 16) == 0) r = v;      // without the invisible resize border
             left -= Hide(r, wa); hit = left == 0; return !hit; }, IntPtr.Zero);
         return hit;
+    }
+    // Overlays (NVIDIA, recording and chat tools) keep an invisible window over the whole screen. The desktop shows through it, so it covers nothing.
+    static bool Glassy(IntPtr h, int ex) {
+        if ((ex & 0x20) != 0) return true; if ((ex & 0x80000) == 0) return false; if ((ex & 0x08000080) != 0) return true;
+        uint key, f; byte alpha; return !N.GetLayeredWindowAttributes(h, out key, out alpha, out f) || (f & 1) != 0 || ((f & 2) != 0 && alpha < 250);
     }
     const int GX = 40, GY = 24; static readonly bool[,] seen = new bool[GX, GY];   // several windows side by side can hide the desktop too: a grid of points finds out
     static int Hide(N.RC r, Rectangle wa) {   // how many more points this window hides
