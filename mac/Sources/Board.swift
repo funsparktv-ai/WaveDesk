@@ -36,7 +36,8 @@ final class Tile: NSPanel {
     var carriesGlass: Bool { !landed && (lens?.pictures ?? 0) > 1 }
     func pickUp() {
         landed = false
-        guard lens == nil, let i = board?.item(item), i.tint != "none", !App.me.bare, let box = contentView else {
+        guard lens == nil, let i = board?.item(item), i.tint != "none", !App.me.bare, let box = contentView
+        else {
             return
         }
         let l = Lens(size: frame.size, tint: i.tint)
