@@ -3,10 +3,18 @@ import AppKit
 
 final class App: NSObject, NSApplicationDelegate {
     static var me: App!
-    var walls: [WallWindow] = [], link: CADisplayLink?, resting = false, asleep = false, low = false, bare = false
+    var walls: [WallWindow] = [], link: CADisplayLink?, resting = false, asleep = false, low = false,
+        bare = false
     private var watch: Timer?, turn = 0, due = 0.0
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        if !CommandLine.arguments.contains("--test"),
+            let id = Bundle.main.bundleIdentifier,
+            NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1
+        {
+            NSApp.terminate(nil)
+            return
+        }
         App.me = self
         Store.shared.load()
         screens()
@@ -31,8 +39,8 @@ final class App: NSObject, NSApplicationDelegate {
         )
         let t = Timer(
             timeInterval: 0.5, target: self, selector: #selector(look), userInfo: nil, repeats: true)
-        t.tolerance = 0.2
-        RunLoop.main.add(t, forMode: .common)
+        t.tolerance = 0.25
+        RunLoop.main.add(t, forMode: .default)
         watch = t
         look()
     }
@@ -70,10 +78,19 @@ final class App: NSObject, NSApplicationDelegate {
         link = l
         rate()
         placed()
+        redrawOnce()
     }
     func rate() {
         let f: Float = low ? 20 : 30
         link?.preferredFrameRateRange = CAFrameRateRange(minimum: f, maximum: f, preferred: f)
+    }
+    func redrawOnce() {
+        let s = Store.shared.state
+        guard s.background != "wallpaper" else { return }
+        for w in walls {
+            w.glass = Board.shared.glass(w.screen)
+            w.draw(s, moving: false)
+        }
     }
     @objc func look() {  // twice a second: can anyone see the desktop?
         turn += 1
@@ -85,8 +102,9 @@ final class App: NSObject, NSApplicationDelegate {
             }
             Store.shared.newDay()
         }
-        // "My Mac wallpaper": WaveDesk's own background steps aside, so the real one shows, moving wallpapers too. Nothing is drawn then, macOS makes the glass.
-        let real = Store.shared.state.background == "wallpaper"
+        let bg = Store.shared.state.background
+        let real = bg == "wallpaper"
+        let isStatic = real || bg == "color" || bg == "picture"
         if real != bare {
             bare = real
             for w in walls { if real { w.window.orderOut(nil) } else { w.window.orderFront(nil) } }
@@ -99,9 +117,13 @@ final class App: NSObject, NSApplicationDelegate {
             }
         if hide != resting {
             resting = hide
-            Engine.shared.film(running: !hide)
+            Engine.shared.film(running: !hide && bg == "video")
         }
-        if link?.isPaused != (hide || real) { link?.isPaused = hide || real }
+        let shouldPause = hide || isStatic
+        if link?.isPaused != shouldPause {
+            link?.isPaused = shouldPause
+            if isStatic && !hide && !real { redrawOnce() }
+        }
     }
     // Screens that call more often than asked are skipped, small delays are not.
     @objc func step(_ l: CADisplayLink) {
@@ -111,7 +133,6 @@ final class App: NSObject, NSApplicationDelegate {
         if now < due - gap * 0.4 { return }
         due = max(due + gap, now + gap * 0.5)
         let s = Store.shared.state
-        if s.background == "video" { Engine.shared.film(running: true) }
         for w in walls {
             w.glass = Board.shared.glass(w.screen)
             w.draw(s, moving: true)
@@ -121,19 +142,20 @@ final class App: NSObject, NSApplicationDelegate {
     private var bar: Bar?, second: Timer?
     func started() {
         bar = Bar()
-        Store.shared.changed.append {
+        Store.shared.changed.append { [weak self] in
             Board.shared.tidy()
             SongPlayer.shared.sync()
             OtherPlayers.shared.sync()
-            App.me.look()
+            self?.look()
+            self?.redrawOnce()
         }
         SongPlayer.shared.sync()
         OtherPlayers.shared.sync()
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             if self?.resting == false { Live.shared.tick(Store.shared.state) }
         }
-        t.tolerance = 0.05
-        RunLoop.main.add(t, forMode: .common)
+        t.tolerance = 0.25
+        RunLoop.main.add(t, forMode: .default)
         second = t
         Live.shared.tick(Store.shared.state)
         if !Store.shared.state.welcomed {
@@ -148,7 +170,10 @@ final class App: NSObject, NSApplicationDelegate {
         }
         Checks.start()
     }
-    func placed() { Board.shared.tidy() }
+    func placed() {
+        Board.shared.tidy()
+        redrawOnce()
+    }
     // the menu shortcuts people expect in text fields need a main menu, even though it isn't shown
     func applicationWillFinishLaunching(_ n: Notification) {
         let m = NSMenu()
