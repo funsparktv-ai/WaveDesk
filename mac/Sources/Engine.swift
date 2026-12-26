@@ -221,8 +221,8 @@ final class Engine {
                         Engine.P1[k] + 0.55 * sin(t * abs(Engine.V[k]) * 1.9 + Double(k)) + t * Engine.V[k]),
                     Float(Engine.P1[k] * 1.7 - t * Engine.V[k] * 1.6), 0, 0))
         }
-        uBuf[6].z = Float(corner.x)  // when only a part of the screen is drawn: where that part starts, in pixels
-        uBuf[6].w = Float(corner.y)
+        u[6].z = Float(corner.x)  // when only a part of the screen is drawn: where that part starts, in pixels
+        u[6].w = Float(corner.y)
         for k in 0..<16 {
             if k < n {
                 let r = glass[k].rect
