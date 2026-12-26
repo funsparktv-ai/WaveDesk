@@ -32,7 +32,7 @@ echo "measure wallpaper: $(near "$to/0-before.png" "$to/9-wallpaper.png") of 9 c
 say background wallpaper; sleep 1; a=$(state real1 | num frames); sleep 2; s=$(state real2); check "nothing is drawn over the real wallpaper, and widgets stay awake" $([[ "$(num frames <<< "$s")" = "$a" && "$s" == *"resting false"* ]] && echo 1 || echo 0); say background waves; sleep 1.5; b=$(state real3 | num frames); check "the moving background comes back" $(( b > a + 10 ))
 say opt system show cpu,gpu; sleep 1.5; screencapture -x "$to/s-two.png"; say opt system show cpu,gpu,mem,bat,disk; say opt system graph gpu; sleep 1.5; screencapture -x "$to/s-five.png"; say showing; sleep 0.5; check "two quick changes both count" $(( $(grep -c "showing cpu,gpu,mem,bat,disk graph gpu" "$log") > 0 )); say edit system; sleep 1.5; screencapture -x "$to/e-system.png"; say close
 say background lofi; say remove system; say size weather L; say tint 0 dark; say tint 1 white; say tint 3 orange; say remove music; say add quote; say opt quote text "Do one thing well"; say add photo; say add youtube; sleep 1.6; screencapture -x "$to/$i-tints.png"
-for p in Backgrounds Widgets Layouts Settings; do say open $p; sleep 1.5; screencapture -x "$to/w-$p.png"; done
+for p in Backgrounds Music Widgets Layouts Settings; do say open $p; sleep 1.5; screencapture -x "$to/w-$p.png"; done
 for p in weather countdown clock; do say edit $p; sleep 1.2; screencapture -x "$to/e-$p.png"; done; say close
 say save Mine; say remove clock; sleep 0.5; t=$(state gone); say use Mine; sleep 0.5; u=$(state back); check "a layout brings a widget back" $([[ "$t" != *"clock "* && "$u" == *"clock "* ]] && echo 1 || echo 0)
 say online London @YouTube; mac/build/hand movie "$PWD/mac/build/t.mp4"; say video "$PWD/mac/build/t.mp4"; sleep 2.5; screencapture -x "$to/v1.png"; sleep 0.7; screencapture -x "$to/v2.png"; v1=$(mac/build/hand colour "$to/v1.png" 900 $((high - 120))); v2=$(mac/build/hand colour "$to/v2.png" 900 $((high - 120))); echo "measure video colours $v1 then $v2"; check "a video plays in its own colours" $([[ "$v1" != "$v2" && $(cut -d" " -f3 <<< "$v1") -lt 60 ]] && echo 1 || echo 0)
@@ -50,7 +50,7 @@ song() {
     echo "$line"
 }
 has() { [[ "$1" == *"$2"* ]] && echo 1 || echo 0; }
-say songs "$PWD/mac/tests/songs"; sleep 1
+say add music; say songs "$PWD/mac/tests/songs"; sleep 1
 s=$(song first); echo "measure $s"
 check "a song from your folder plays" "$(has "$s" "playing true title [First Song] artist [Tester]")"
 screencapture -x "$to/m-songs.png"
@@ -64,7 +64,7 @@ say background wallpaper; sleep 1
 check "your songs also play over the Mac wallpaper" "$(has "$(song wall)" "playing true title [")"
 say songs "$PWD/mac/tests/nothing-here"; sleep 1
 s=$(song none); check "a folder that is gone is no problem" "$(has "$s" "count 0 playing false")"
-say open Backgrounds; sleep 1.5; screencapture -x "$to/m-card.png"; say close
+say songs "$PWD/mac/tests/songs"; say open Music; sleep 1.5; screencapture -x "$to/m-card.png"; say close
 
 # ---- Spotify and Apple Music
 say background lofi; say source otherPlayer; sleep 0.5
@@ -73,6 +73,7 @@ s=$(song spotify); echo "measure $s"
 check "it shows what Spotify plays" "$(has "$s" "other [com.spotify.client Night Drive by Some Band true]")"
 check "WaveDesk is quiet meanwhile" "$(has "$s" "count 0 playing false")"
 screencapture -x "$to/m-spotify.png"
+say open Music; sleep 1.2; screencapture -x "$to/m-other.png"; say close
 mac/build/hand announce com.apple.Music.playerInfo "Other" "Else" Paused
 check "a paused player doesn't push it away" "$(has "$(song kept)" "Night Drive by Some Band true")"
 mac/build/hand announce com.spotify.client.PlaybackStateChanged "Night Drive" "Some Band" Paused
@@ -83,6 +84,9 @@ for command in "playpause" "next track" "previous track"; do
     osacompile -o /tmp/try.scpt -e "tell application id \"com.apple.Music\" to $command" 2>&1 | head -2
     check "Apple Music knows \"$command\"" $([ -f /tmp/try.scpt ] && echo 1 || echo 0); rm -f /tmp/try.scpt
 done
+question=$(sed -n '/static func question/,/^    }/p' mac/Sources/OtherPlayers.swift | sed -n '/tell application/,/end tell/p' | sed 's/\\(id)/com.apple.Music/')
+osacompile -o /tmp/try.scpt -e "$question" 2>&1 | head -2
+check "Apple Music understands the question about its song" $([ -f /tmp/try.scpt ] && echo 1 || echo 0); rm -f /tmp/try.scpt
 say source background; say music off; sleep 0.5
 
 mac/build/hand cover & cover=$!; sleep 3; a=$(state cover1 | num frames); sleep 3; s=$(state cover2); screencapture -x "$to/c-covered.png"; b=$(num frames <<< "$s"); check "it rests while a window covers the desktop" $([[ "$b" = "$a" && "$s" == *"resting true"* ]] && echo 1 || echo 0)

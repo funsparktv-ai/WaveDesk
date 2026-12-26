@@ -8,11 +8,16 @@ enum Windows {
     private static var main: NSWindow?, editor: NSWindow?
     static var page = Page.backgrounds
     enum Page: String, CaseIterable, Identifiable {
-        case backgrounds = "Backgrounds", widgets = "Widgets", layouts = "Layouts", settings = "Settings"
+        case backgrounds = "Backgrounds"
+        case music = "Music"
+        case widgets = "Widgets"
+        case layouts = "Layouts"
+        case settings = "Settings"
         var id: String { rawValue }
         var symbol: String {
             switch self {
             case .backgrounds: return "photo.on.rectangle"
+            case .music: return "music.note"
             case .widgets: return "square.grid.2x2"
             case .layouts: return "rectangle.3.group"
             case .settings: return "gearshape"
@@ -125,6 +130,11 @@ struct Main: View {
                 Group {
                     switch page {
                     case .backgrounds: backgrounds
+                    case .music:
+                        VStack(alignment: .leading, spacing: 16) {
+                            title("Music")
+                            MusicCard(accent: accent)
+                        }
                     case .widgets: widgets
                     case .layouts: LayoutsPage(accent: accent)
                     case .settings: SettingsPage(accent: accent)
@@ -166,7 +176,6 @@ struct Main: View {
                     }.buttonStyle(.plain)
                 }
             }
-            MusicCard(accent: accent)
         }
     }
     var widgets: some View {

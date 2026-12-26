@@ -1,4 +1,4 @@
-// What the music looks like: the widget on the desktop, and the card on the Backgrounds page.
+// What the music looks like: the widget on the desktop, and the Music page.
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -38,7 +38,7 @@ struct MusicFace: View {
             if songs.searching { return "Looking for songs" }
             return songs.songCount == 0 ? "No songs found" : songs.artist
         case .otherPlayer:
-            if others.refused { return "Not allowed yet, see Backgrounds" }
+            if others.refused { return "Not allowed yet" }
             if let track = others.track { return track.artist }
             return "Spotify or Apple Music"
         }

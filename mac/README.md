@@ -13,7 +13,7 @@ WaveDesk is the small waves icon in the menu bar at the top.
 ## Use
 
 - **Background:** click the waves icon, then **Background**. There are five moving scenes, plain colours, your Mac wallpaper, a picture or a video.
-- **Music:** off until you turn it on. Under **Background** you choose where it comes from: the background's own song, your own songs (files or a whole folder, MP3, M4A, WAV, AIFF or FLAC), or what Spotify or Apple Music is playing. The Music widget pauses and skips.
+- **Music:** off until you turn it on. On the **Music** page you choose where it comes from: the background's own song, your own songs (files or a whole folder, MP3, M4A, WAV, AIFF or FLAC), or what Spotify or Apple Music is playing. The Music widget pauses and skips.
 - **Widgets:** clock, calendar, weather, system, to do, countdown, music, photo, quote and YouTube. Drag one to move it. Right-click it to change or remove it.
 - **Layouts:** save where your widgets are, and switch between them.
 
