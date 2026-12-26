@@ -47,6 +47,54 @@ enum SongFinder {
     }
 }
 
+/// Finds the beats in a song: the moments when the bass is louder than it was during the last second.
+enum BeatFinder {
+    static let perSecond = 40.0
+    static let longest = 20.0 * 60  // seconds. Longer files, like mixes, are only read this far.
+
+    static func beats(in song: URL) -> [Float] {
+        guard let file = try? AVAudioFile(forReading: song),
+            let part = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 65536)
+        else { return [] }
+        let rate = file.processingFormat.sampleRate
+        let step = max(1, Int(rate / perSecond))
+        let soft = Float(1 - exp(-2 * Double.pi * 150 / rate))  // lets only the bass through
+        var low: Float = 0
+        var lower: Float = 0
+        var sum: Float = 0
+        var count = 0
+        var bass: [Float] = []
+        while Double(bass.count) < longest * perSecond, (try? file.read(into: part)) != nil,
+            part.frameLength > 0, let sound = part.floatChannelData?[0]
+        {
+            for i in 0..<Int(part.frameLength) {
+                low += (sound[i] - low) * soft
+                lower += (low - lower) * soft
+                sum += lower * lower
+                count += 1
+                if count == step {
+                    bass.append((sum / Float(step)).squareRoot())
+                    sum = 0
+                    count = 0
+                }
+            }
+        }
+        let second = Int(perSecond)
+        var recent: Float = 0
+        var jumps: [Float] = []
+        jumps.reserveCapacity(bass.count)
+        for i in bass.indices {
+            recent += bass[i]
+            if i > second { recent -= bass[i - second - 1] }
+            jumps.append(max(0, bass[i] - recent / Float(min(i, second) + 1) * 1.15))
+        }
+        let sorted = jumps.filter { $0 > 0 }.sorted()
+        guard !sorted.isEmpty, sorted[sorted.count * 9 / 10] > 0 else { return [] }
+        let strong = sorted[sorted.count * 9 / 10]
+        return jumps.map { min(1, $0 / strong) }
+    }
+}
+
 final class SongPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     static let shared = SongPlayer()
 
@@ -66,22 +114,19 @@ final class SongPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     var playing: Bool { player?.isPlaying ?? false }
     var time: Double { player?.currentTime ?? -1 }
 
-    // ---- the beat, heard in the song that is really playing
-    private var usual: Float = 0  // how loud the song has been lately
-    private(set) var beat: Float = 0  // 0 to 1: how much louder it is right now
+    // ---- the beat of the song that is really playing
+    private var beats: [Float] = []  // the beats of this song, 40 numbers for every second of it
+    private(set) var beat: Float = 0  // 0 to 1, right now
     func listen() {
-        guard let player, player.isPlaying, !held, Store.shared.state.moveWithMusic,
+        var now: Float = 0
+        if let player, player.isPlaying, !held, Store.shared.state.moveWithMusic,
             !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        else {
-            beat *= 0.8
-            if beat < 0.01 { beat = 0 }
-            return
+        {
+            let place = Int(player.currentTime * BeatFinder.perSecond)
+            if beats.indices.contains(place) { now = beats[place] }
         }
-        player.updateMeters()
-        let loud = max(0, min(1, (player.peakPower(forChannel: 0) + 40) / 40))
-        usual += (loud - usual) * 0.04
-        let jump = max(0, min(1, (loud - usual) * 5))
-        beat += (jump - beat) * (jump > beat ? 0.5 : 0.12)  // quick to rise, slow to fall
+        beat += (now - beat) * (now > beat ? 0.6 : 0.16)  // quick to rise, slow to fall
+        if beat < 0.005 { beat = 0 }
     }
 
     /// Makes the sound match the settings. Called after every change, so it does nothing when nothing changed.
@@ -163,11 +208,15 @@ final class SongPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
             let song = playlist[position]
             guard let next = try? AVAudioPlayer(contentsOf: song) else { continue }
             next.delegate = self
-            next.isMeteringEnabled = true
             next.numberOfLoops = count == 1 ? -1 : 0
             next.volume = 0
             player = next
             readTags(song)
+            beats = []
+            DispatchQueue.global(qos: .utility).async {  // takes a moment, the song is already playing
+                let found = BeatFinder.beats(in: song)
+                DispatchQueue.main.async { if self.player === next { self.beats = found } }
+            }
             return
         }
         songCount = 0  // nothing in there can be played

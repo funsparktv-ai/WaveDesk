@@ -71,10 +71,10 @@ read x y w h <<< "$(at "$(state music1)" music)"
 mac/build/hand click $(( x + 34 )) $(( high - y - 31 )); sleep 1
 check "one click pauses the music" "$(has "$(song click1)" "playing false")"
 say songs "$PWD/mac/tests/songs/1 first.mp3"; sleep 0.5; say songs "$PWD/mac/tests/songs"; sleep 1
-say source background; say background gaming; sleep 3; beats=""
+say source background; say background gaming; sleep 5; beats=""
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do beats="$beats $(sed -E 's/.* beat ([0-9.]+).*/\1/' <<< "$(song beat$i)")"; done
 echo "measure beat:$beats"
-check "the background moves with the song that plays" $(python3 -c 'import sys; b=[float(x) for x in sys.argv[1].split()]; print(int(max(b)>0.05 and max(b)-min(b)>0.03))' "$beats")
+check "the background moves with the song that plays" $(python3 -c 'import sys; b=[float(x) for x in sys.argv[1].split()]; print(int(max(b)>0.3 and max(b)-min(b)>0.2))' "$beats")
 check "a playlist link is understood, and nonsense is not" "$(has "$(song links)" "links PLabc_123-XYZ none")"
 say background lofi; say songs "$PWD/mac/tests/songs"; sleep 1
 say skip 1; sleep 0.3
