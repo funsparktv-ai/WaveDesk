@@ -38,10 +38,70 @@ say save Mine; say remove clock; sleep 0.5; t=$(state gone); say use Mine; sleep
 say online London @YouTube; mac/build/hand movie "$PWD/mac/build/t.mp4"; say video "$PWD/mac/build/t.mp4"; sleep 2.5; screencapture -x "$to/v1.png"; sleep 0.7; screencapture -x "$to/v2.png"; v1=$(mac/build/hand colour "$to/v1.png" 900 $((high - 120))); v2=$(mac/build/hand colour "$to/v2.png" 900 $((high - 120))); echo "measure video colours $v1 then $v2"; check "a video plays in its own colours" $([[ "$v1" != "$v2" && $(cut -d" " -f3 <<< "$v1") -lt 60 ]] && echo 1 || echo 0)
 say picture "$PWD/$to/scene-anime.png"; sleep 1.5; screencapture -x "$to/v3-picture.png"; v3=$(mac/build/hand colour "$to/v3-picture.png" 10 $((high - 28))); echo "measure picture corner $v3, should be near 27 20 60"; check "a picture keeps its colours" $([ $(cut -d" " -f3 <<< "$v3") -lt 110 ] && echo 1 || echo 0); say live; sleep 1; l=$(grep "^live" "$log" | tail -1); echo "measure $l"; check "live weather arrives" $([[ "$l" == *"city London temp "[0-9-]*"days 6"* ]] && echo 1 || echo 0); check "a YouTube channel arrives" $([[ "$l" =~ subs\ [0-9] ]] && echo 1 || echo 0); say background lofi
 say music on; sleep 2; s=$(state song); echo "$s" | cut -c1-90; check "the song plays" $([[ "$s" == *"playing true"* ]] && echo 1 || echo 0); say music off
+
+# ---- your own songs: a folder with a song that has a name inside, a file that isn't a song, and another song
+song() {
+    say song "$1"
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 0.2
+        line=$(grep "^song $1 " "$log")
+        [ -n "$line" ] && break
+    done
+    echo "$line"
+}
+has() { [[ "$1" == *"$2"* ]] && echo 1 || echo 0; }
+say songs "$PWD/mac/tests/songs"; sleep 1
+s=$(song first); echo "measure $s"
+check "a song from your folder plays" "$(has "$s" "playing true title [First Song] artist [Tester]")"
+screencapture -x "$to/m-songs.png"
+say skip 1; sleep 0.3
+s=$(song second); echo "measure $s"
+check "the next button passes over a file that can't be played" "$(has "$s" "playing true title [3 third]")"
+sleep 3
+s=$(song third); echo "measure $s"
+check "the next song starts by itself" "$(has "$s" "playing true title [First Song]")"
+say background wallpaper; sleep 1
+check "your songs also play over the Mac wallpaper" "$(has "$(song wall)" "playing true title [")"
+say songs "$PWD/mac/tests/nothing-here"; sleep 1
+s=$(song none); check "a folder that is gone is no problem" "$(has "$s" "count 0 playing false")"
+say open Backgrounds; sleep 1.5; screencapture -x "$to/m-card.png"; say close
+
+# ---- Spotify and Apple Music
+say background lofi; say source otherPlayer; sleep 0.5
+mac/build/hand announce com.spotify.client.PlaybackStateChanged "Night Drive" "Some Band" Playing
+s=$(song spotify); echo "measure $s"
+check "it shows what Spotify plays" "$(has "$s" "other [com.spotify.client Night Drive by Some Band true]")"
+check "WaveDesk is quiet meanwhile" "$(has "$s" "count 0 playing false")"
+screencapture -x "$to/m-spotify.png"
+mac/build/hand announce com.apple.Music.playerInfo "Other" "Else" Paused
+check "a paused player doesn't push it away" "$(has "$(song kept)" "Night Drive by Some Band true")"
+mac/build/hand announce com.spotify.client.PlaybackStateChanged "Night Drive" "Some Band" Paused
+check "it sees a pause" "$(has "$(song paused)" "Night Drive by Some Band false")"
+mac/build/hand announce com.apple.Music.playerInfo "Other" "Else" Playing
+check "it shows what Apple Music plays" "$(has "$(song music)" "other [com.apple.Music Other by Else true]")"
+for command in "playpause" "next track" "previous track"; do
+    osacompile -o /tmp/try.scpt -e "tell application id \"com.apple.Music\" to $command" 2>&1 | head -2
+    check "Apple Music knows \"$command\"" $([ -f /tmp/try.scpt ] && echo 1 || echo 0); rm -f /tmp/try.scpt
+done
+say source background; say music off; sleep 0.5
+
 mac/build/hand cover & cover=$!; sleep 3; a=$(state cover1 | num frames); sleep 3; s=$(state cover2); screencapture -x "$to/c-covered.png"; b=$(num frames <<< "$s"); check "it rests while a window covers the desktop" $([[ "$b" = "$a" && "$s" == *"resting true"* ]] && echo 1 || echo 0)
 c1=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); sleep 6; c2=$(ps -o time= -p $id | awk -F'[:.]' '{print $1*6000+$2*100+$3}'); awk "BEGIN{printf \"measure processor while resting: %.1f%% of one core\n\", ($c2-$c1)/6}"
 kill $cover; sleep 2; c=$(state uncover | num frames); check "it moves again afterwards" $(( c > b ))
 kill -0 $id 2>/dev/null; check "it is still running" $(( $? == 0 )); kill $id; wait $id 2>/dev/null
 # the real thing, with no sample data: first start, then a second start
-f="$HOME/Library/Application Support/WaveDesk/settings.json"; $bin > "$to/real.log" 2>&1 & id=$!; sleep 4; screencapture -x "$to/r-first.png"; check "it saves its settings" $(grep -c '"welcomed" : true' "$f"); m1=$(md5 -q "$f"); kill $id; wait $id 2>/dev/null; $bin >> "$to/real.log" 2>&1 & id=$!; sleep 3; screencapture -x "$to/r-second.png"; check "a second start keeps them" $([ "$(md5 -q "$f")" = "$m1" ] && echo 1 || echo 0); kill $id; wait $id 2>/dev/null; cat "$to/real.log" | head
+f="$HOME/Library/Application Support/WaveDesk/settings.json"; $bin > "$to/real.log" 2>&1 & id=$!; sleep 4; screencapture -x "$to/r-first.png"; check "it saves its settings" $(grep -c '"welcomed" : true' "$f"); m1=$(md5 -q "$f"); kill $id; wait $id 2>/dev/null; $bin >> "$to/real.log" 2>&1 & id=$!; sleep 3; screencapture -x "$to/r-second.png"; check "a second start keeps them" $([ "$(md5 -q "$f")" = "$m1" ] && echo 1 || echo 0); kill $id; wait $id 2>/dev/null
+# settings saved by an older version, without the newer choices
+python3 - "$f" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1]))
+for k in ("source", "songs", "shuffle"): s.pop(k, None)
+s["channel"] = "@older"; s["items"] = s["items"][:2]
+json.dump(s, open(sys.argv[1], "w"))
+PY
+$bin >> "$to/real.log" 2>&1 & id=$!; sleep 3
+osascript -e 'tell application "System Events" to set frontmost of process "WaveDesk" to true' >/dev/null 2>&1
+old=$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["channel"], len(s["items"]))' "$f")
+check "settings from an older version are kept" $([[ "$old" == "@older 2" && ! $(ls "$(dirname "$f")") == *unreadable* ]] && echo 1 || echo 0)
+kill $id; wait $id 2>/dev/null; cat "$to/real.log" | head
 grep -v "^state\|^live\|^speed" "$log" | head -20; exit $bad

@@ -6,10 +6,11 @@
 <key>CFBundleExecutable</key><string>WaveDesk</string>
 <key>CFBundleIdentifier</key><string>io.github.funsparktv-ai.wavedesk</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.1</string>
-<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>0.1.2</string>
+<key>CFBundleVersion</key><string>3</string>
 <key>CFBundleIconFile</key><string>WaveDesk</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>NSAppleEventsUsageDescription</key><string>So the Music widget can show what Spotify or Apple Music is playing, and pause it or skip a song.</string>
 <key>LSUIElement</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>NSHumanReadableCopyright</key><string>Copyright © 2026 funsparktv-ai. All rights reserved.</string>
