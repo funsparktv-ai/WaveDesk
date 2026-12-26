@@ -4,7 +4,7 @@ to=${1:-shots}; mkdir -p "$to"; bin=mac/build/WaveDesk.app/Contents/MacOS/WaveDe
 if [ ! -x mac/build/hand ]; then swiftc -O mac/tests/hand.swift -o mac/build/hand; fi
 # the runner's own windows would cover the desktop
 osascript -e 'tell application "System Events" to set visible of every process whose visible is true and name is not "Finder" to false' 2>/dev/null
-echo "measure reduce transparency was $(defaults read com.apple.universalaccess reduceTransparency 2>&1 | tail -1)"; defaults write com.apple.universalaccess reduceTransparency -bool false 2>&1 | tail -1; killall Dock SystemUIServer ControlCenter 2>/dev/null; sleep 3; osascript -e "tell application \"Finder\" to set desktop picture to POSIX file \"$PWD/$to/scene-gaming.png\"" >/dev/null 2>&1; sleep 3; screencapture -x "$to/0-before.png"; echo "measure wallpaper $(osascript -e 'tell application "Finder" to get POSIX path of (get desktop picture as alias)' 2>&1)"
+echo "measure reduce transparency was $(defaults read com.apple.universalaccess reduceTransparency 2>&1 | tail -1)"; defaults write com.apple.universalaccess reduceTransparency -bool false 2>&1 | tail -1; echo "measure reduce motion was $(defaults read com.apple.universalaccess reduceMotion 2>&1 | tail -1)"; defaults write com.apple.universalaccess reduceMotion -bool false 2>&1 | tail -1; killall Dock SystemUIServer ControlCenter 2>/dev/null; sleep 3; osascript -e "tell application \"Finder\" to set desktop picture to POSIX file \"$PWD/$to/scene-gaming.png\"" >/dev/null 2>&1; sleep 3; screencapture -x "$to/0-before.png"; echo "measure wallpaper $(osascript -e 'tell application "Finder" to get POSIX path of (get desktop picture as alias)' 2>&1)"
 $bin --demo --do "$do" > "$log" 2>&1 & id=$!; sleep 5
 say() { echo "$@" >> "$do"; }
 state() { say state "$1"; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 0.2; l=$(grep "^state $1 " "$log"); [ -n "$l" ] && { echo "$l"; return; }; done; echo "state $1 none"; }
@@ -28,7 +28,7 @@ read x y w h <<< "$(at "$before" weather)"
 mac/build/hand shake $(( x + 120 )) $(( high - y - 100 )) 420 4 & shake=$!
 sleep 1.2; mid=$(state glass2)
 for i in 1 2 3 4 5; do screencapture -x "$to/drag-$i.png"; sleep 0.05; done
-wait $shake; sleep 1; after=$(state glass3)
+wait $shake; sleep 1; after=$(state glass3); echo "measure $before" | cut -c1-600; echo "measure $after" | cut -c1-600
 echo "measure glass before $g1, dragging $(num glass <<< "$mid") + $(num carried <<< "$mid") carried, after $(num glass <<< "$after") + $(num carried <<< "$after") carried"
 check "a dragged widget carries its own glass" $(( $(num glass <<< "$mid") == g1 - 1 && $(num carried <<< "$mid") == 1 ))
 check "the background takes the glass back afterwards" $(( $(num glass <<< "$after") == g1 && $(num carried <<< "$after") == 0 ))
@@ -73,7 +73,7 @@ check "one click pauses the music" "$(has "$(song click1)" "playing false")"
 say songs "$PWD/mac/tests/songs/1 first.mp3"; sleep 0.5; say songs "$PWD/mac/tests/songs"; sleep 1
 say source background; say background gaming; sleep 5; beats=""
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do beats="$beats $(sed -E 's/.* beat ([0-9.]+).*/\1/' <<< "$(song beat$i)")"; done
-echo "measure beat:$beats"
+echo "measure beat:$beats, $(song calm | grep -oE "of [0-9]+ calm [a-z]+")"
 check "the background moves with the song that plays" $(python3 -c 'import sys; b=[float(x) for x in sys.argv[1].split()]; print(int(max(b)>0.3 and max(b)-min(b)>0.2))' "$beats")
 check "a playlist link is understood, and nonsense is not" "$(has "$(song links)" "links PLabc_123-XYZ none")"
 say background lofi; say songs "$PWD/mac/tests/songs"; sleep 1

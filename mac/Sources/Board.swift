@@ -81,10 +81,13 @@ final class Tile: NSPanel {
         let start = NSEvent.mouseLocation
         let from = frame.origin
         var moved = false
-        while let n = NSApp.nextEvent(
-            matching: [.leftMouseDragged, .leftMouseUp], until: .distantFuture, inMode: .eventTracking,
-            dequeue: true)
-        {
+        while true {
+            let n = NSApp.nextEvent(
+                matching: [.leftMouseDragged, .leftMouseUp], until: Date(timeIntervalSinceNow: 0.2),
+                inMode: .eventTracking, dequeue: true)
+            // If the message that the button was let go never comes, the button itself still knows.
+            let lost = n == nil && NSEvent.pressedMouseButtons & 1 == 0
+            if n == nil && !lost { continue }
             let p = NSEvent.mouseLocation
             if !moved && hypot(p.x - start.x, p.y - start.y) > 5 { moved = true }
             if moved {
@@ -92,13 +95,17 @@ final class Tile: NSPanel {
                 App.me.stir()
             }
             if moved { setFrameOrigin(CGPoint(x: from.x + p.x - start.x, y: from.y + p.y - start.y)) }
-            if n.type == .leftMouseUp {
+            if lost || n?.type == .leftMouseUp {
                 if moved {
                     board?.drop(self)
                 } else {
                     makeKey()
                     super.sendEvent(e)
-                    super.sendEvent(n)
+                    let up = n ?? NSEvent.mouseEvent(
+                        with: .leftMouseUp, location: e.locationInWindow, modifierFlags: [], timestamp: e.timestamp,
+                        windowNumber: windowNumber, context: nil, eventNumber: e.eventNumber, clickCount: 1,
+                        pressure: 0)
+                    if let up { super.sendEvent(up) }
                 }
                 return
             }

@@ -99,7 +99,7 @@ enum Checks {
             let songs = SongPlayer.shared
             let track = OtherPlayers.shared.track
             out(
-                "song \(p[1]) count \(songs.songCount) playing \(songs.playing) title [\(songs.title)] artist [\(songs.artist)] other [\(track.map { "\($0.app) \($0.title) by \($0.artist) \($0.playing)" } ?? "none")] beat \(String(format: "%.2f", songs.beat)) links \(SavedPlaylist.list(in: "https://music.youtube.com/playlist?list=PLabc_123-XYZ&si=x") ?? "none") \(SavedPlaylist.list(in: "https://example.com/;rm -rf") ?? "none") refused \(OtherPlayers.shared.refused)"
+                "song \(p[1]) count \(songs.songCount) playing \(songs.playing) title [\(songs.title)] artist [\(songs.artist)] other [\(track.map { "\($0.app) \($0.title) by \($0.artist) \($0.playing)" } ?? "none")] beat \(String(format: "%.2f", songs.beat)) of \(songs.beatsFound) calm \(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) links \(SavedPlaylist.list(in: "https://music.youtube.com/playlist?list=PLabc_123-XYZ&si=x") ?? "none") \(SavedPlaylist.list(in: "https://example.com/;rm -rf") ?? "none") refused \(OtherPlayers.shared.refused)"
             )
         case "state":
             let w = App.me.walls[0]

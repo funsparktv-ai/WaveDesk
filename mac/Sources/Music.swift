@@ -117,6 +117,7 @@ final class SongPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     // ---- the beat of the song that is really playing
     private var beats: [Float] = []  // the beats of this song, 40 numbers for every second of it
     private(set) var beat: Float = 0  // 0 to 1, right now
+    var beatsFound: Int { beats.count }
     func listen() {
         var now: Float = 0
         if let player, player.isPlaying, !held, Store.shared.state.moveWithMusic,
