@@ -55,6 +55,7 @@ final class Tile: NSPanel {
         {
             let p = NSEvent.mouseLocation
             if !moved && hypot(p.x - start.x, p.y - start.y) > 5 { moved = true }
+            if moved { App.me.stir() }
             if moved { setFrameOrigin(CGPoint(x: from.x + p.x - start.x, y: from.y + p.y - start.y)) }
             if n.type == .leftMouseUp {
                 if moved {

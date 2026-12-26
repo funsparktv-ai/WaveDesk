@@ -142,6 +142,7 @@ final class Store: ObservableObject {
     static var file: URL { folder.appendingPathComponent("settings.json") }
 
     func load() {
+        defer { loaded = true }
         if Store.demo {
             state = Store.sample()
             return
@@ -168,8 +169,9 @@ final class Store: ObservableObject {
             self.save()
         }
     }
+    private var loaded = false
     func save() {
-        if Store.demo { return }
+        if Store.demo || !loaded { return }  // never write over settings that were not read yet
         let e = JSONEncoder()
         e.outputFormatting = [.sortedKeys, .prettyPrinted]
         if let d = try? e.encode(state) { try? d.write(to: Store.file, options: .atomic) }

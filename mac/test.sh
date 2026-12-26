@@ -54,6 +54,12 @@ say add music; say songs "$PWD/mac/tests/songs"; sleep 1
 s=$(song first); echo "measure $s"
 check "a song from your folder plays" "$(has "$s" "playing true title [First Song] artist [Tester]")"
 screencapture -x "$to/m-songs.png"
+# while another app is in front, one click on the pause button has to be enough
+osascript -e 'tell application "Finder" to activate' >/dev/null 2>&1; sleep 1
+read x y w h <<< "$(at "$(state music1)" music)"
+mac/build/hand click $(( x + 34 )) $(( high - y - 31 )); sleep 1
+check "one click pauses the music" "$(has "$(song click1)" "playing false")"
+say songs "$PWD/mac/tests/songs/1 first.mp3"; sleep 0.5; say songs "$PWD/mac/tests/songs"; sleep 1
 say skip 1; sleep 0.3
 s=$(song second); echo "measure $s"
 check "the next button passes over a file that can't be played" "$(has "$s" "playing true title [3 third]")"
@@ -107,5 +113,13 @@ $bin >> "$to/real.log" 2>&1 & id=$!; sleep 3
 osascript -e 'tell application "System Events" to set frontmost of process "WaveDesk" to true' >/dev/null 2>&1
 old=$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["channel"], len(s["items"]))' "$f")
 check "settings from an older version are kept" $([[ "$old" == "@older 2" && ! $(ls "$(dirname "$f")") == *unreadable* ]] && echo 1 || echo 0)
+# opening WaveDesk while it is already open
+$bin >> "$to/real.log" 2>&1 & second=$!; sleep 5
+echo "measure copies running: $(pgrep -x WaveDesk | wc -l | tr -d ' ')"
+check "only one copy keeps running" $(( $(pgrep -x WaveDesk | wc -l) == 1 ))
+twice=$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["channel"], len(s["items"]))' "$f")
+echo "measure settings after a second copy: $twice"
+check "a second copy doesn't lose your settings" $([ "$twice" = "@older 2" ] && echo 1 || echo 0)
+kill $second 2>/dev/null; wait $second 2>/dev/null
 kill $id; wait $id 2>/dev/null; cat "$to/real.log" | head
 grep -v "^state\|^live\|^speed" "$log" | head -20; exit $bad

@@ -18,7 +18,6 @@ final class Engine {
     private var photoSize = CGSize(width: 1, height: 1), photoOf = ""
     private var player: AVQueuePlayer?, looper: AVPlayerLooper?, output: AVPlayerItemVideoOutput?,
         showing: AVPlayerItem?, cache: CVMetalTextureCache?, frameKeep: CVMetalTexture?
-    private var uBuf = [SIMD4<Float>](repeating: .zero, count: 66)
 
     init() {
         guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue() else {
@@ -26,12 +25,14 @@ final class Engine {
         }
         device = d
         queue = q
-        if let lib = d.makeDefaultLibrary() {
-            library = lib
+        if let ready = d.makeDefaultLibrary() {  // translated while building, so WaveDesk starts sooner
+            library = ready
         } else {
             let text = try! String(
                 contentsOf: Bundle.main.url(forResource: "Scenes", withExtension: "metal")!, encoding: .utf8)
-            library = try! d.makeLibrary(source: text, options: nil)
+            do { library = try d.makeLibrary(source: text, options: nil) } catch {
+                fatalError("The scenes didn't compile: \(error)")
+            }
         }
         let t = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: 1, height: 1, mipmapped: false)
@@ -106,7 +107,7 @@ final class Engine {
         photo = upload(img)
         photoSize = CGSize(width: img.width, height: img.height)
     }
-    private func upload(_ i: CGImage) -> MTLTexture? {
+    private func upload(_ i: CGImage) -> MTLTexture? {  // pictures come in many formats (grey, 16 bit, other orders of colours), so it is drawn into one that is always the same
         let w = i.width
         let h = i.height
         guard
@@ -127,7 +128,7 @@ final class Engine {
         x?.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: d, bytesPerRow: w * 4)
         return x
     }
-    func film(running: Bool) {
+    func film(running: Bool) {  // the newest picture of the video, if there is one
         guard let p = player, let out = output else { return }
         if running {
             if p.rate == 0 { p.play() }
@@ -139,7 +140,7 @@ final class Engine {
             showing?.remove(out)
             item.add(out)
             showing = item
-        }
+        }  // every round of the loop is a new item, and the output can only be on one
         let t = out.itemTime(forHostTime: CACurrentMediaTime())
         guard out.hasNewPixelBuffer(forItemTime: t),
             let b = out.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil), let c = cache
@@ -202,34 +203,35 @@ final class Engine {
             scene == "waves" || scene == "plain"
             ? Float(Engine.stars[i] + (Engine.stars[i + 1] - Engine.stars[i]) * f) : 1
         let n = min(glass.count, 16)
-        uBuf[0] = SIMD4(Float(size.width), Float(size.height), Float(scale), Float(clock))
-        uBuf[1] = SIMD4(0.74, 0.24, Float(0.55 + 0.08 * sin(t * 0.21)), star0)
-        uBuf[2] = SIMD4(Float(n), blend, 0.34, 0)
-        uBuf[3] = SIMD4(max(0, star0 - 0.12), Float(mouse.x), Float(mouse.y), star)
-        uBuf[4] = shoot
+        var u: [SIMD4<Float>] = [
+            SIMD4(Float(size.width), Float(size.height), Float(scale), Float(clock)),
+            SIMD4(0.74, 0.24, Float(0.55 + 0.08 * sin(t * 0.21)), star0), SIMD4(Float(n), blend, 0.34, 0),
+            SIMD4(max(0, star0 - 0.12), Float(mouse.x), Float(mouse.y), star), shoot,
+        ]
         let a = photoSize.width / max(1, photoSize.height)
         let b = size.width / max(1, size.height)
-        uBuf[5] =
+        u.append(
             a > b
-            ? SIMD4(Float(b / a), 1, Float((1 - b / a) / 2), 0)
-            : SIMD4(1, Float(a / b), 0, Float((1 - a / b) / 2))
+                ? SIMD4(Float(b / a), 1, Float((1 - b / a) / 2), 0)
+                : SIMD4(1, Float(a / b), 0, Float((1 - a / b) / 2)))
         for k in 0..<6 {
-            uBuf[6 + k] = SIMD4(
-                Float(Engine.P1[k] + 0.55 * sin(t * abs(Engine.V[k]) * 1.9 + Double(k)) + t * Engine.V[k]),
-                Float(Engine.P1[k] * 1.7 - t * Engine.V[k] * 1.6), 0, 0)
+            u.append(
+                SIMD4(
+                    Float(
+                        Engine.P1[k] + 0.55 * sin(t * abs(Engine.V[k]) * 1.9 + Double(k)) + t * Engine.V[k]),
+                    Float(Engine.P1[k] * 1.7 - t * Engine.V[k] * 1.6), 0, 0))
         }
         for k in 0..<16 {
             if k < n {
                 let r = glass[k].rect
-                uBuf[12 + k] = SIMD4(Float(r.midX), Float(r.midY), Float(r.width / 2), Float(r.height / 2))
-                uBuf[28 + k] = glass[k].tint
+                u.append(SIMD4(Float(r.midX), Float(r.midY), Float(r.width / 2), Float(r.height / 2)))
             } else {
-                uBuf[12 + k] = .zero
-                uBuf[28 + k] = .zero
+                u.append(.zero)
             }
         }
-        for k in 0..<22 { uBuf[44 + k] = Engine.keys[i][k] * (1 - g) + Engine.keys[i + 1][k] * g }
-        return uBuf
+        for k in 0..<16 { u.append(k < n ? glass[k].tint : .zero) }
+        for k in 0..<22 { u.append(Engine.keys[i][k] * (1 - g) + Engine.keys[i + 1][k] * g) }
+        return u
     }
     func encode(_ b: MTLCommandBuffer, scene: String, to: MTLTexture, u: [SIMD4<Float>], before: MTLTexture?)
     {
@@ -254,7 +256,7 @@ final class Engine {
     }
     func picture(
         scene: String, size: CGSize, scale: CGFloat, t: Double, hour: Double = 0, glass: [Glass] = []
-    ) -> CGImage? {
+    ) -> CGImage? {  // one frame as an image, for previews and tests
         let w = Int(size.width * scale)
         let h = Int(size.height * scale)
         let tex = texture(w, h, read: true)
@@ -313,6 +315,7 @@ final class WallWindow: NSObject {
         window.setFrame(s.frame, display: true)
         window.orderFront(nil)
     }
+    // Retina screens have four times the pixels. The scenes are soft, so a little less than full sharpness looks the same and costs far less.
     var scale: CGFloat {
         let f = screen.frame.size
         let most = sqrt(2_400_000 / max(1, f.width * f.height))
@@ -360,10 +363,7 @@ final class WallWindow: NSObject {
                     .random(in: 80...170))
             }
         }
-        e.prepare(s)
-        let asked = CACurrentMediaTime()
-        guard let d = layer.nextDrawable(), let b = e.queue.makeCommandBuffer() else { return }
-        Checks.waiting += CACurrentMediaTime() - asked
+        guard let b = e.queue.makeCommandBuffer() else { return }
         let id = s.background + s.picture + s.video
         if scene != id {
             if !scene.isEmpty, let p = lastU {
@@ -379,6 +379,13 @@ final class WallWindow: NSObject {
             let k = min(1, (now - from) / 0.9)
             if k >= 1 { old = nil } else { blend = Float(1 - k * k * (3 - 2 * k)) }
         }
+        let asked = CACurrentMediaTime()
+        e.prepare(s)
+        guard let d = layer.nextDrawable() else {
+            b.commit()
+            return
+        }
+        Checks.waiting += CACurrentMediaTime() - asked
         if Store.demo {
             b.addCompletedHandler { c in
                 let t = c.gpuEndTime - c.gpuStartTime
