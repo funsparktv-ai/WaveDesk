@@ -42,6 +42,7 @@ final class Tile: NSPanel {
         let l = Lens(size: frame.size, tint: i.tint)
         box.addSubview(l, positioned: .below, relativeTo: box.subviews.first)
         lens = l
+        orderFront(nil)  // above the other widgets while it moves
         App.me.rate()
     }
     /// The background draws the glass again first, and a moment later the widget lets go of its own.
@@ -51,7 +52,6 @@ final class Tile: NSPanel {
             guard let self, self.landed else { return }
             self.lens?.removeFromSuperview()
             self.lens = nil
-            self.hasShadow = false
             App.me.rate()
         }
     }

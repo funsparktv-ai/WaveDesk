@@ -137,7 +137,6 @@ final class App: NSObject, NSApplicationDelegate {
         for tile in Board.shared.carried {
             if let lens = tile.lens, let w = walls.first(where: { $0.screen == Board.shared.screen }) {
                 w.draw(into: lens, at: tile.frame, Store.shared.state)
-                if tile.carriesGlass && !tile.hasShadow { tile.hasShadow = true }
             }
         }
         if now < due - gap * 0.4 { return }
