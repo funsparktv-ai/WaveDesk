@@ -60,8 +60,9 @@ final class Tile: NSPanel {
                 if moved {
                     board?.drop(self)
                 } else {
-                    NSApp.postEvent(n, atStart: true)
+                    makeKey()
                     super.sendEvent(e)
+                    super.sendEvent(n)
                 }
                 return
             }
@@ -75,14 +76,18 @@ final class Board {
     var hidden = false
     var screen: NSScreen? { NSScreen.screens.first }
     var cols: Int { max(1, Int(((screen?.frame.width ?? 1440) - 40 + WidgetItem.gap) / WidgetItem.step)) }
-    var rows: Int { max(1, Int(((screen?.visibleFrame.height ?? 800) - 28 + WidgetItem.gap) / WidgetItem.step)) }
+    var rows: Int {
+        max(1, Int(((screen?.visibleFrame.height ?? 800) - 28 + WidgetItem.gap) / WidgetItem.step))
+    }
     func place(_ i: WidgetItem) -> CGPoint {  // bottom left corner on the screen
         guard let s = screen else { return .zero }
         let x =
-            s.frame.minX + (s.frame.width - (CGFloat(cols) * WidgetItem.step - WidgetItem.gap)) / 2 + CGFloat(i.col)
+            s.frame.minX + (s.frame.width - (CGFloat(cols) * WidgetItem.step - WidgetItem.gap)) / 2 + CGFloat(
+                i.col)
             * WidgetItem.step
         return CGPoint(
-            x: x.rounded(), y: (s.visibleFrame.maxY - 14 - CGFloat(i.row) * WidgetItem.step - i.height).rounded())
+            x: x.rounded(),
+            y: (s.visibleFrame.maxY - 14 - CGFloat(i.row) * WidgetItem.step - i.height).rounded())
     }
     static func hits(_ a: WidgetItem, _ b: WidgetItem) -> Bool {
         a.id != b.id && a.col < b.col + b.cols && b.col < a.col + a.cols && a.row < b.row + b.rows
@@ -142,7 +147,8 @@ final class Board {
         guard let s = screen, var i = shown[t.item] else { return }
         let x0 = s.frame.minX + (s.frame.width - (CGFloat(cols) * WidgetItem.step - WidgetItem.gap)) / 2
         let at = CGPoint(
-            x: (t.frame.minX - x0) / WidgetItem.step, y: (s.visibleFrame.maxY - 14 - t.frame.maxY) / WidgetItem.step)
+            x: (t.frame.minX - x0) / WidgetItem.step,
+            y: (s.visibleFrame.maxY - 14 - t.frame.maxY) / WidgetItem.step)
         let others = shown.values.filter { $0.id != t.item }
         i.col = Int(at.x.rounded())
         i.row = Int(at.y.rounded())

@@ -645,6 +645,7 @@ final class Bar: NSObject, NSMenuDelegate {
                 ])
         m.addItem(.separator())
         m.addItem(Act("Open WaveDesk…") { Windows.open(.backgrounds) })
+        m.addItem(Act("Music…") { Windows.open(.music) })
         m.addItem(Act("Settings…") { Windows.open(.settings) })
         m.addItem(.separator())
         m.addItem(Act("Quit WaveDesk") { NSApp.terminate(nil) })
