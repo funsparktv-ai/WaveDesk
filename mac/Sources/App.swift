@@ -92,6 +92,11 @@ final class App: NSObject, NSApplicationDelegate {
         if link?.isPaused == true && !resting && !bare { link?.isPaused = false }
     }
     func rate() {
+        if !Board.shared.carried.isEmpty {  // a dragged widget follows the mouse as smoothly as the screen can
+            let most = Float(walls.first?.screen.maximumFramesPerSecond ?? 60)
+            link?.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, most), maximum: most, preferred: most)
+            return
+        }
         let f: Float = low ? 20 : 30
         link?.preferredFrameRateRange = CAFrameRateRange(minimum: f, maximum: f, preferred: f)
     }
@@ -129,6 +134,12 @@ final class App: NSObject, NSApplicationDelegate {
         Checks.calls += 1
         let now = CACurrentMediaTime()
         let gap = low ? 0.05 : 1.0 / 30
+        for tile in Board.shared.carried {
+            if let lens = tile.lens, let w = walls.first(where: { $0.screen == Board.shared.screen }) {
+                w.draw(into: lens, at: tile.frame, Store.shared.state)
+                if tile.carriesGlass && !tile.hasShadow { tile.hasShadow = true }
+            }
+        }
         if now < due - gap * 0.4 { return }
         due = max(due + gap, now + gap * 0.5)
         let s = Store.shared.state

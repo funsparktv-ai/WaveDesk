@@ -192,7 +192,7 @@ final class Engine {
     }
     func numbers(
         scene: String, size: CGSize, scale: CGFloat, t: Double, clock: Double, hour: Double, glass: [Glass],
-        blend: Float, mouse: CGPoint, star: Float, shoot: SIMD4<Float>
+        blend: Float, mouse: CGPoint, star: Float, shoot: SIMD4<Float>, from corner: CGPoint = .zero
     ) -> [SIMD4<Float>] {
         var i = 0
         while i < Engine.hours.count - 2 && hour >= Engine.hours[i + 1] { i += 1 }
@@ -221,6 +221,8 @@ final class Engine {
                         Engine.P1[k] + 0.55 * sin(t * abs(Engine.V[k]) * 1.9 + Double(k)) + t * Engine.V[k]),
                     Float(Engine.P1[k] * 1.7 - t * Engine.V[k] * 1.6), 0, 0))
         }
+        uBuf[6].z = Float(corner.x)  // when only a part of the screen is drawn: where that part starts, in pixels
+        uBuf[6].w = Float(corner.y)
         for k in 0..<16 {
             if k < n {
                 let r = glass[k].rect
@@ -392,6 +394,7 @@ final class WallWindow: NSObject {
                 DispatchQueue.main.async { Checks.gpu += t }
             }
         }
+        fade = blend
         let u = e.numbers(
             scene: want, size: size, scale: scale, t: t, clock: clock, hour: hour, glass: glass, blend: blend,
             mouse: mouse, star: Float(star), shoot: shoot)
@@ -404,6 +407,59 @@ final class WallWindow: NSObject {
         frames += 1
     }
     private var lastU: (String, [SIMD4<Float>])?
+    private var fade: Float = 0
+
+    /// Draws the part of the background behind one widget into the widget's own window. The background arrives on the
+    /// screen a moment later than a window that moves, so a widget that is being dragged has to carry its glass.
+    func draw(into lens: Lens, at place: CGRect, _ s: SavedState) {
+        let e = Engine.shared
+        let all = screen.frame
+        let corner = CGPoint(x: (place.minX - all.minX) * scale, y: (all.maxY - place.maxY) * scale)
+        lens.fit(scale)
+        guard let d = lens.metal.nextDrawable(), let b = e.queue.makeCommandBuffer() else { return }
+        let want = Engine.shader(s.background)
+        let own = Glass(
+            rect: CGRect(
+                x: place.minX - all.minX, y: all.maxY - place.maxY, width: place.width, height: place.height),
+            tint: Look.tint(lens.tint))
+        let u = e.numbers(
+            scene: want, size: all.size, scale: scale, t: t, clock: clock, hour: Engine.hour(s.theme),
+            glass: Array(glass.suffix(15)) + [own], blend: fade, mouse: mouse, star: Float(star), shoot: shoot,
+            from: corner)
+        e.encode(b, scene: want, to: d.texture, u: u, before: old)
+        b.addCompletedHandler { _ in DispatchQueue.main.async { lens.pictures += 1 } }
+        b.present(d)
+        b.commit()
+    }
+}
+
+/// The glass of a widget that is being dragged, inside the widget's own window.
+final class Lens: NSView {
+    let metal = CAMetalLayer()
+    let tint: String
+    var pictures = 0  // how many are finished
+    init(size: CGSize, tint: String) {
+        self.tint = tint
+        super.init(frame: CGRect(origin: .zero, size: size))
+        metal.device = Engine.shared.device
+        metal.pixelFormat = .bgra8Unorm
+        metal.framebufferOnly = true
+        metal.isOpaque = false
+        metal.contentsGravity = .resize
+        metal.cornerRadius = 29
+        metal.masksToBounds = true
+        layer = metal
+        wantsLayer = true
+    }
+    required init?(coder: NSCoder) { fatalError("not used") }
+    override func hitTest(_ p: NSPoint) -> NSView? { nil }
+    func fit(_ scale: CGFloat) {
+        let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
+        if metal.drawableSize != size {
+            metal.contentsScale = scale
+            metal.drawableSize = size
+        }
+    }
 }
 
 // Is the desktop hidden? Asks for the size and place of the windows on screen, never for what is in them.

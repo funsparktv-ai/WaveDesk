@@ -104,7 +104,7 @@ enum Checks {
         case "state":
             let w = App.me.walls[0]
             out(
-                "state \(p.count > 1 ? p[1] : "") solid \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency) frames \(w.frames) resting \(App.me.resting) saving \(App.me.low) music \(String(format: "%.1f", SongPlayer.shared.time)) playing \(SongPlayer.shared.playing) tasks \(s.state.tasks.map { $0.text + ($0.done.isEmpty ? "" : "*") }) widgets \(Board.shared.frames.map { "\($0.0) \(Int($0.1.minX)),\(Int($0.1.minY)) \(Int($0.1.width))x\(Int($0.1.height))" }.sorted())"
+                "state \(p.count > 1 ? p[1] : "") solid \(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency) frames \(w.frames) resting \(App.me.resting) saving \(App.me.low) music \(String(format: "%.1f", SongPlayer.shared.time)) playing \(SongPlayer.shared.playing) glass \(w.glass.count) carried \(Board.shared.carried.count) tasks \(s.state.tasks.map { $0.text + ($0.done.isEmpty ? "" : "*") }) widgets \(Board.shared.frames.map { "\($0.0) \(Int($0.1.minX)),\(Int($0.1.minY)) \(Int($0.1.width))x\(Int($0.1.height))" }.sorted())"
             )
         default: out("unknown \(p[0])")
         }

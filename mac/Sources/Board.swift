@@ -29,12 +29,44 @@ final class Tile: NSPanel {
         show(i)
     }
     override var canBecomeKey: Bool { true }
+
+    // ---- the glass is part of the background picture, but while a widget is dragged it carries its own
+    private(set) var lens: Lens?
+    private var landed = false
+    var carriesGlass: Bool { !landed && (lens?.pictures ?? 0) > 1 }
+    func pickUp() {
+        landed = false
+        guard lens == nil, let i = board?.item(item), i.tint != "none", !App.me.bare, let box = contentView else {
+            return
+        }
+        let l = Lens(size: frame.size, tint: i.tint)
+        box.addSubview(l, positioned: .below, relativeTo: box.subviews.first)
+        lens = l
+        App.me.rate()
+    }
+    /// The background draws the glass again first, and a moment later the widget lets go of its own.
+    func putDown() {
+        landed = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            guard let self, self.landed else { return }
+            self.lens?.removeFromSuperview()
+            self.lens = nil
+            self.hasShadow = false
+            App.me.rate()
+        }
+    }
     func show(_ i: WidgetItem) {
         ignoresMouseEvents = false
         appearance = NSAppearance(named: i.tint == "white" ? .aqua : .darkAqua)
         let h = Touch(rootView: AnyView(Face(item: i)))
         h.sizingOptions = []
-        contentView = h
+        h.frame = CGRect(x: 0, y: 0, width: i.width, height: i.height)
+        h.autoresizingMask = [.width, .height]
+        let box = NSView(frame: h.frame)
+        box.wantsLayer = true
+        box.addSubview(h)
+        lens = nil
+        contentView = box
         setContentSize(CGSize(width: i.width, height: i.height))
     }
     override func sendEvent(_ e: NSEvent) {  // press and move to drag, press and let go to click
@@ -55,7 +87,10 @@ final class Tile: NSPanel {
         {
             let p = NSEvent.mouseLocation
             if !moved && hypot(p.x - start.x, p.y - start.y) > 5 { moved = true }
-            if moved { App.me.stir() }
+            if moved {
+                pickUp()
+                App.me.stir()
+            }
             if moved { setFrameOrigin(CGPoint(x: from.x + p.x - start.x, y: from.y + p.y - start.y)) }
             if n.type == .leftMouseUp {
                 if moved {
@@ -159,7 +194,10 @@ final class Board {
             c.duration = 0.18
             c.timingFunction = CAMediaTimingFunction(name: .easeOut)
             t.animator().setFrame(CGRect(origin: self.place(n), size: t.frame.size), display: true)
-        }) { self.keep() }
+        }) {
+            self.keep()
+            t.putDown()
+        }
     }
     private func keep() {
         let s = Store.shared
@@ -225,11 +263,13 @@ final class Board {
     static func sizeName(_ s: String) -> String {
         s == "S" ? "Small" : s == "M" ? "Wide" : s == "V" ? "Tall" : "Large"
     }
+    func item(_ id: UUID) -> WidgetItem? { shown[id] }
+    var carried: [Tile] { tiles.values.filter { $0.lens != nil } }
     func glass(_ s: NSScreen) -> [Glass] {
         if hidden || s != screen { return [] }
         let f = s.frame
         return tiles.values.compactMap { t in
-            guard let i = shown[t.item], i.tint != "none", t.isVisible else { return nil }
+            guard let i = shown[t.item], i.tint != "none", t.isVisible, !t.carriesGlass else { return nil }
             let r = t.frame
             return Glass(
                 rect: CGRect(x: r.minX - f.minX, y: f.maxY - r.maxY, width: r.width, height: r.height),

@@ -22,6 +22,17 @@ echo "measure memory: $(footprint -p $id 2>/dev/null | grep -m1 -i 'Footprint:' 
 # tick a task, then drag the clock to a free place
 read x y w h <<< "$(at "$s" todo)"; mac/build/hand click $(( x + 30 )) $(( high - y - h + 58 )); sleep 1; t=$(state ticked); check "a click ticks a task" $([[ "$t" == *"Water the plants*"* ]] && echo 1 || echo 0)
 read x y w h <<< "$(at "$s" clock)"; mac/build/hand drag $(( x + 80 )) $(( high - y - 80 )) $(( x + 80 + 700 )) $(( high - y - 80 + 340 )); sleep 1; t=$(state dragged); read x2 y2 w2 h2 <<< "$(at "$t" clock)"; echo "measure clock from $x,$y to $x2,$y2"; check "dragging moves a widget and it snaps" $(( x2 - x == 696 && y - y2 == 348 ))
+# while it is dragged, a widget carries its own glass, so the words and the glass can't come apart
+before=$(state glass1); g1=$(num glass <<< "$before")
+read x y w h <<< "$(at "$before" weather)"
+mac/build/hand shake $(( x + 120 )) $(( high - y - 100 )) 420 4 & shake=$!
+sleep 1.2; mid=$(state glass2)
+for i in 1 2 3 4 5; do screencapture -x "$to/drag-$i.png"; sleep 0.05; done
+wait $shake; sleep 1; after=$(state glass3)
+echo "measure glass before $g1, dragging $(num glass <<< "$mid") + $(num carried <<< "$mid") carried, after $(num glass <<< "$after") + $(num carried <<< "$after") carried"
+check "a dragged widget carries its own glass" $(( $(num glass <<< "$mid") == g1 - 1 && $(num carried <<< "$mid") == 1 ))
+check "the background takes the glass back afterwards" $(( $(num glass <<< "$after") == g1 && $(num carried <<< "$after") == 0 ))
+screencapture -x "$to/drag-after.png"
 # typing a new task
 read x y w h <<< "$(at "$s" todo)"; mac/build/hand click $(( x + w - 25 )) $(( high - y - h + 24 )); sleep 0.7; mac/build/hand type "Buy milk"; mac/build/hand return; sleep 1; t=$(state typed); check "typing adds a task" $([[ "$t" == *"Buy milk"* ]] && echo 1 || echo 0); screencapture -x "$to/2-typed.png"
 read x y w h <<< "$(at "$s" weather)"; mac/build/hand right $(( x + 60 )) $(( high - y - 60 )); sleep 1; screencapture -x "$to/3-menu.png"; mac/build/hand click 5 $(( high - 5 )); sleep 0.5

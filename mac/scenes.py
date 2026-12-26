@@ -20,7 +20,7 @@ constexpr sampler soft(filter::linear, address::clamp_to_edge);
 # the glass widgets over any scene, the same sums as shaders/glass.hlsl, in points instead of pixels so it is sharp on Retina screens
 GLASS = """
 fragment float4 draw_NAME(float4 pos [[position]], constant U& u [[buffer(0)]], texture2d<float> photo [[texture(0)]], texture2d<float> before [[texture(1)]]) {
-    float2 res = u.view.xy; float k = u.view.z; float2 p = pos.xy / k, from = p; SETUP
+    float2 res = u.view.xy; float k = u.view.z; float2 spot = pos.xy + u.ph[0].zw, p = spot / k, from = p; SETUP
     float inside = 0, depth = 0, shade = 0; float2 n = float2(0); float4 paint = float4(0); int count = int(u.more.x);
     for (int i = 0; i < count; i++) {
         float4 g = u.glass[i]; if (g.z <= 0) continue; float2 away = abs(p - g.xy) - g.zw; if (max(away.x, away.y) > 46) continue;
@@ -40,7 +40,7 @@ fragment float4 draw_NAME(float4 pos [[position]], constant U& u [[buffer(0)]], 
         g += saturate(1 - depth / 1.4) * (0.16 + 0.55 * pow(abs(light), 3.0)); g += saturate(1 - depth / 9) * 0.10 * saturate(light);
         img = mix(img * (1 - shade), g, inside);
     } else img *= 1 - min(shade, 0.34);
-    img += (grain(floor(pos.xy)) - 0.5) * 0.012;
+    img += (grain(floor(spot)) - 0.5) * 0.012;
     if (u.more.y > 0) img = mix(saturate(img), before.sample(soft, p / res).rgb, u.more.y);
     return float4(saturate(img), 1);
 }

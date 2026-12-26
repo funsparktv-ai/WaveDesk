@@ -25,6 +25,19 @@ case "drag":
         send(.leftMouseDragged, n[0] + (n[2] - n[0]) * k, n[1] + (n[3] - n[1]) * k)
     }
     send(.leftMouseUp, n[2], n[3])
+case "shake":  // press a widget and move it from side to side for some seconds: shake x y how-far seconds
+    send(.mouseMoved, n[0], n[1])
+    send(.leftMouseDown, n[0], n[1])
+    let start = Date()
+    while Date().timeIntervalSince(start) < n[3] {
+        let k = Date().timeIntervalSince(start)
+        CGEvent(
+            mouseEventSource: nil, mouseType: .leftMouseDragged,
+            mouseCursorPosition: CGPoint(x: n[0] + n[2] * (1 - cos(k * 4)) / 2, y: n[1] + n[2] * 0.3 * sin(k * 4)),
+            mouseButton: .left)?.post(tap: .cghidEventTap)
+        usleep(8000)
+    }
+    send(.leftMouseUp, n[0], n[1])
 case "type":
     for c in a[2].utf16 {
         var u = c
