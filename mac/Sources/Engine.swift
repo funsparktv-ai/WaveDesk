@@ -192,7 +192,8 @@ final class Engine {
     }
     func numbers(
         scene: String, size: CGSize, scale: CGFloat, t: Double, clock: Double, hour: Double, glass: [Glass],
-        blend: Float, mouse: CGPoint, star: Float, shoot: SIMD4<Float>, from corner: CGPoint = .zero
+        blend: Float, mouse: CGPoint, star: Float, shoot: SIMD4<Float>, from corner: CGPoint = .zero,
+        beat: Float = 0
     ) -> [SIMD4<Float>] {
         var i = 0
         while i < Engine.hours.count - 2 && hour >= Engine.hours[i + 1] { i += 1 }
@@ -205,7 +206,7 @@ final class Engine {
         let n = min(glass.count, 16)
         var u: [SIMD4<Float>] = [
             SIMD4(Float(size.width), Float(size.height), Float(scale), Float(clock)),
-            SIMD4(0.74, 0.24, Float(0.55 + 0.08 * sin(t * 0.21)), star0), SIMD4(Float(n), blend, 0.34, 0),
+            SIMD4(0.74, 0.24, Float(0.55 + 0.08 * sin(t * 0.21)), star0), SIMD4(Float(n), blend, 0.34, beat),
             SIMD4(max(0, star0 - 0.12), Float(mouse.x), Float(mouse.y), star), shoot,
         ]
         let a = photoSize.width / max(1, photoSize.height)
@@ -341,7 +342,8 @@ final class WallWindow: NSObject {
         let size = screen.frame.size
         let hour = Engine.hour(s.theme)
         if moving {
-            t += dt * s.speed
+            SongPlayer.shared.listen()
+            t += dt * s.speed * (1 + 1.4 * Double(SongPlayer.shared.beat))
             clock += dt
             let m = NSEvent.mouseLocation
             let f = screen.frame
@@ -397,7 +399,7 @@ final class WallWindow: NSObject {
         fade = blend
         let u = e.numbers(
             scene: want, size: size, scale: scale, t: t, clock: clock, hour: hour, glass: glass, blend: blend,
-            mouse: mouse, star: Float(star), shoot: shoot)
+            mouse: mouse, star: Float(star), shoot: shoot, beat: SongPlayer.shared.beat)
         e.encode(b, scene: want, to: d.texture, u: u, before: old)
         var keep = u
         keep[2].y = 0
@@ -425,7 +427,7 @@ final class WallWindow: NSObject {
         let u = e.numbers(
             scene: want, size: all.size, scale: scale, t: t, clock: clock, hour: Engine.hour(s.theme),
             glass: Array(glass.suffix(15)) + [own], blend: fade, mouse: mouse, star: Float(star), shoot: shoot,
-            from: corner)
+            from: corner, beat: SongPlayer.shared.beat)
         e.encode(b, scene: want, to: d.texture, u: u, before: old)
         b.addCompletedHandler { _ in DispatchQueue.main.async { lens.pictures += 1 } }
         b.present(d)

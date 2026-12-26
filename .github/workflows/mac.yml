@@ -1,7 +1,7 @@
 name: Mac
 on:
   push:
-    branches: [mac]
+    branches: [mac, "try-*"]
 permissions:
   contents: read
 jobs:

@@ -10,7 +10,7 @@ using namespace metal;
 struct U {
     float4 view;        // size in points, pixels per point, time
     float4 light;       // glow position, glow strength, star strength
-    float4 more;        // how many pieces of glass, how much of the old picture still shows, shade over clear glass, nothing
+    float4 more;        // how many pieces of glass, how much of the old picture still shows, shade over clear glass, the beat
     float4 fx, shoot, fit; float4 ph[6]; float4 glass[16]; float4 tint[16]; float4 pal[22];
 };
 vertex float4 corner(uint id [[vertex_id]]) { float2 p = float2((id << 1) & 2, id & 2); return float4(p * float2(2, -2) + float2(-1, 1), 0, 1); }
@@ -40,6 +40,7 @@ fragment float4 draw_NAME(float4 pos [[position]], constant U& u [[buffer(0)]], 
         g += saturate(1 - depth / 1.4) * (0.16 + 0.55 * pow(abs(light), 3.0)); g += saturate(1 - depth / 9) * 0.10 * saturate(light);
         img = mix(img * (1 - shade), g, inside);
     } else img *= 1 - min(shade, 0.34);
+    img *= 1 + u.more.w * (inside > 0 ? 0.03 : 0.10);      // a little brighter on the beat
     img += (grain(floor(spot)) - 0.5) * 0.012;
     if (u.more.y > 0) img = mix(saturate(img), before.sample(soft, p / res).rgb, u.more.y);
     return float4(saturate(img), 1);

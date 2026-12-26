@@ -159,6 +159,7 @@ final class App: NSObject, NSApplicationDelegate {
             App.me.stir()
             App.me.look()
         }
+        if !Store.shared.state.playOnLaunch { SongPlayer.shared.held = true }
         SongPlayer.shared.sync()
         OtherPlayers.shared.sync()
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in

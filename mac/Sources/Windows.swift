@@ -27,7 +27,7 @@ enum Windows {
     private static func make<V: View>(_ v: V, _ size: CGSize, _ title: String) -> NSWindow {
         let w = NSWindow(
             contentRect: CGRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered,
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered,
             defer: false)
         w.isReleasedWhenClosed = false
         w.titlebarAppearsTransparent = true
@@ -46,11 +46,13 @@ enum Windows {
         page = p
         main?.close()
         main = make(Main(page: p), CGSize(width: 820, height: 580), "WaveDesk")
+        main?.contentMinSize = CGSize(width: 700, height: 460)
         front(main!)
     }
     static func edit(_ id: UUID) {
         editor?.close()
         editor = make(Editor(id: id), CGSize(width: 380, height: height(id)), "Edit widget")
+        editor?.styleMask.remove(.resizable)
         front(editor!)
     }
     private static func height(_ id: UUID) -> CGFloat {
@@ -134,6 +136,7 @@ struct Main: View {
                         VStack(alignment: .leading, spacing: 16) {
                             title("Music")
                             MusicCard(accent: accent)
+                            PlaylistCard(accent: accent)
                         }
                     case .widgets: widgets
                     case .layouts: LayoutsPage(accent: accent)

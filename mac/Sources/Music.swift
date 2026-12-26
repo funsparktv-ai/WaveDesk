@@ -66,6 +66,24 @@ final class SongPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     var playing: Bool { player?.isPlaying ?? false }
     var time: Double { player?.currentTime ?? -1 }
 
+    // ---- the beat, heard in the song that is really playing
+    private var usual: Float = 0  // how loud the song has been lately
+    private(set) var beat: Float = 0  // 0 to 1: how much louder it is right now
+    func listen() {
+        guard let player, player.isPlaying, !held, Store.shared.state.moveWithMusic,
+            !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        else {
+            beat *= 0.8
+            if beat < 0.01 { beat = 0 }
+            return
+        }
+        player.updateMeters()
+        let loud = max(0, min(1, (player.peakPower(forChannel: 0) + 40) / 40))
+        usual += (loud - usual) * 0.04
+        let jump = max(0, min(1, (loud - usual) * 5))
+        beat += (jump - beat) * (jump > beat ? 0.5 : 0.12)  // quick to rise, slow to fall
+    }
+
     /// Makes the sound match the settings. Called after every change, so it does nothing when nothing changed.
     func sync() {
         let state = Store.shared.state
@@ -145,6 +163,7 @@ final class SongPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
             let song = playlist[position]
             guard let next = try? AVAudioPlayer(contentsOf: song) else { continue }
             next.delegate = self
+            next.isMeteringEnabled = true
             next.numberOfLoops = count == 1 ? -1 : 0
             next.volume = 0
             player = next

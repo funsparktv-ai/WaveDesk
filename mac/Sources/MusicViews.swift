@@ -206,6 +206,10 @@ struct MusicCard: View {
             } else {
                 sound
                 if store.state.source == .songs { mySongs }
+                VStack(alignment: .leading, spacing: 6) {
+                    Toggle("Play when WaveDesk opens", isOn: $store.state.playOnLaunch)
+                    Toggle("The background moves with the music", isOn: $store.state.moveWithMusic)
+                }.toggleStyle(.checkbox).font(.system(size: 13))
             }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 12).fill(Look.raised))

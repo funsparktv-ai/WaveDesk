@@ -44,6 +44,9 @@ struct SavedState: Codable {
     var source = MusicSource.background
     var songs: [String] = []  // files and folders
     var shuffle = false
+    var playOnLaunch = true  // off: the music waits until it is turned on again
+    var moveWithMusic = true
+    var playlists: [SavedPlaylist] = []
 
     var items: [WidgetItem] = []
     var tasks: [TodoTask] = []
