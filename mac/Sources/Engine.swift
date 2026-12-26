@@ -190,6 +190,25 @@ final class Engine {
             return Double(c.hour!) + Double(c.minute!) / 60 + Double(c.second!) / 3600
         }
     }
+    private var smoothBeat: Float = 0
+    func currentBeat(_ scene: String) -> Float {
+        if App.me?.resting == true {
+            smoothBeat = 0
+            return 0
+        }
+        let state = Store.shared.state
+        var raw: Float = 0
+        if state.source == .ytMusic && OtherPlayers.shared.ytPlaying {
+            raw = OtherPlayers.shared.ytBeat
+        } else if SongPlayer.shared.playing {
+            raw = SongPlayer.shared.beatLevel
+        } else if state.source == .otherPlayer && OtherPlayers.shared.track?.playing == true {
+            raw = Float(0.35 + 0.30 * sin(CACurrentMediaTime() * 6.2))
+        }
+        let attack: Float = raw > smoothBeat ? 0.45 : 0.14
+        smoothBeat += (raw - smoothBeat) * attack
+        return smoothBeat
+    }
     func numbers(
         scene: String, size: CGSize, scale: CGFloat, t: Double, clock: Double, hour: Double, glass: [Glass],
         blend: Float, mouse: CGPoint, star: Float, shoot: SIMD4<Float>, from corner: CGPoint = .zero
@@ -341,7 +360,9 @@ final class WallWindow: NSObject {
         let size = screen.frame.size
         let hour = Engine.hour(s.theme)
         if moving {
-            t += dt * s.speed
+            let beatSpeed =
+                Double(e.currentBeat(want)) * (want == "gaming" ? 1.5 : want == "chill" ? 0.6 : 1.0)
+            t += dt * (s.speed + beatSpeed)
             clock += dt
             let m = NSEvent.mouseLocation
             let f = screen.frame
@@ -424,7 +445,8 @@ final class WallWindow: NSObject {
             tint: Look.tint(lens.tint))
         let u = e.numbers(
             scene: want, size: all.size, scale: scale, t: t, clock: clock, hour: Engine.hour(s.theme),
-            glass: Array(glass.suffix(15)) + [own], blend: fade, mouse: mouse, star: Float(star), shoot: shoot,
+            glass: Array(glass.suffix(15)) + [own], blend: fade, mouse: mouse, star: Float(star),
+            shoot: shoot,
             from: corner)
         e.encode(b, scene: want, to: d.texture, u: u, before: old)
         b.addCompletedHandler { _ in DispatchQueue.main.async { lens.pictures += 1 } }

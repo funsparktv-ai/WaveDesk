@@ -27,7 +27,8 @@ enum Windows {
     private static func make<V: View>(_ v: V, _ size: CGSize, _ title: String) -> NSWindow {
         let w = NSWindow(
             contentRect: CGRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered,
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
             defer: false)
         w.isReleasedWhenClosed = false
         w.titlebarAppearsTransparent = true
@@ -38,6 +39,7 @@ enum Windows {
         let h = NSHostingView(rootView: v)
         h.sizingOptions = []
         w.contentView = h
+        w.minSize = CGSize(width: 680, height: 460)
         w.setContentSize(size)
         w.center()
         return w

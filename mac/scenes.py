@@ -40,6 +40,10 @@ fragment float4 draw_NAME(float4 pos [[position]], constant U& u [[buffer(0)]], 
         g += saturate(1 - depth / 1.4) * (0.16 + 0.55 * pow(abs(light), 3.0)); g += saturate(1 - depth / 9) * 0.10 * saturate(light);
         img = mix(img * (1 - shade), g, inside);
     } else img *= 1 - min(shade, 0.34);
+    if (u.more.w > 0.001) {
+        float pulse = u.more.w * (inside > 0 ? 0.04 : 0.14);
+        img *= 1.0 + pulse;
+    }
     img += (grain(floor(spot)) - 0.5) * 0.012;
     if (u.more.y > 0) img = mix(saturate(img), before.sample(soft, p / res).rgb, u.more.y);
     return float4(saturate(img), 1);

@@ -5,12 +5,13 @@ import AppKit
 
 /// Where the music comes from.
 enum MusicSource: String, CaseIterable, Codable {
-    case background, songs, otherPlayer
+    case background, songs, ytMusic, otherPlayer
 
     var name: String {
         switch self {
         case .background: return "Background's song"
         case .songs: return "My songs"
+        case .ytMusic: return "YouTube Music"
         case .otherPlayer: return "Spotify or Apple Music"
         }
     }
@@ -38,7 +39,8 @@ enum SongFinder {
 
     private static func songs(inFolder folder: URL) -> [URL] {
         let files = FileManager.default.enumerator(
-            at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants])
+            at: folder, includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles, .skipsPackageDescendants])
         var found: [URL] = []
         while found.count < most, let file = files?.nextObject() as? URL {
             if types.contains(file.pathExtension.lowercased()) { found.append(file) }
@@ -64,6 +66,13 @@ final class SongPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var loaded = ""  // what the playlist was made for
 
     var playing: Bool { player?.isPlaying ?? false }
+    var beatLevel: Float {
+        guard let p = player, p.isPlaying else { return 0 }
+        p.updateMeters()
+        let db = max(-50, min(0, p.averagePower(forChannel: 0)))
+        let norm = (db + 50) / 50
+        return pow(norm, 1.8)
+    }
     var time: Double { player?.currentTime ?? -1 }
 
     /// Makes the sound match the settings. Called after every change, so it does nothing when nothing changed.
@@ -98,7 +107,7 @@ final class SongPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
         switch state.source {
         case .background: return Backdrop.of(state.background).song ? "background " + state.background : ""
         case .songs: return state.songs.isEmpty ? "" : "songs " + state.songs.joined(separator: "\n")
-        case .otherPlayer: return ""
+        case .ytMusic, .otherPlayer: return ""
         }
     }
 
@@ -112,7 +121,9 @@ final class SongPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
         searching = false
         guard !loaded.isEmpty else { return }
         if state.source == .background {
-            if let song = Bundle.main.url(forResource: state.background, withExtension: "m4a") { play([song]) }
+            if let song = Bundle.main.url(forResource: state.background, withExtension: "m4a") {
+                play([song])
+            }
             return
         }
         let wanted = loaded
@@ -145,6 +156,7 @@ final class SongPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
             let song = playlist[position]
             guard let next = try? AVAudioPlayer(contentsOf: song) else { continue }
             next.delegate = self
+            next.isMeteringEnabled = true
             next.numberOfLoops = count == 1 ? -1 : 0
             next.volume = 0
             player = next

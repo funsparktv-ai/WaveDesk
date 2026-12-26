@@ -39,7 +39,8 @@ enum Checks {
             NSApp.deactivate()
         case "tint": Board.shared.change(s.state.items[Int(p[1])!].id) { $0.tint = p[2] }
         case "add": Board.shared.add(p[1])
-        case "remove": if let i = s.state.items.first(where: { $0.type == p[1] }) { Board.shared.remove(i.id) }
+        case "remove":
+            if let i = s.state.items.first(where: { $0.type == p[1] }) { Board.shared.remove(i.id) }
         case "size":
             if let i = s.state.items.first(where: { $0.type == p[1] }) {
                 Board.shared.change(i.id) { $0.size = p[2] }
