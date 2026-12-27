@@ -76,6 +76,14 @@ for i in 1 2 3 4 5 6 7 8 9 10 11 12; do beats="$beats $(sed -E 's/.* beat ([0-9.
 echo "measure beat:$beats, $(song calm | grep -oE "of [0-9]+ calm [a-z]+")"
 check "the background moves with the song that plays" $(python3 -c 'import sys; b=[float(x) for x in sys.argv[1].split()]; print(int(max(b)>0.3 and max(b)-min(b)>0.2))' "$beats")
 check "a playlist link is understood, and nonsense is not" "$(has "$(song links)" "links PLabc_123-XYZ none")"
+# settings from the beta that played YouTube Music by itself
+python3 - > "$to/yt.json" <<'PY'
+import json
+print(json.dumps({"source": "ytMusic", "music": True, "ytPlaylist": "x", "ytKeepConnected": True, "items": [{"id": "11111111-1111-1111-1111-111111111111", "type": "clock", "size": "S", "col": 0, "row": 0, "tint": "glass", "accent": "white", "opts": {}}],
+    "ytPlaylists": [{"id": "22222222-2222-2222-2222-222222222222", "name": "Chill", "url": "https://music.youtube.com/playlist?list=PLabc_123-XYZ&si=q"}, {"id": "33333333-3333-3333-3333-333333333333", "name": "Bad", "url": "nonsense!"}]}))
+PY
+say read "$PWD/$to/yt.json"; sleep 0.6; r=$(grep '^read ' "$log" | tail -1); echo "measure $r"
+check "playlists and widgets from the YouTube beta are kept" "$(has "$r" 'read background items 1 lists ["Chill=PLabc_123-XYZ"]')"
 say background lofi; say songs "$PWD/mac/tests/songs"; sleep 1
 say skip 1; sleep 0.3
 s=$(song second); echo "measure $s"

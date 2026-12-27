@@ -71,6 +71,18 @@ struct SavedState: Codable {
             let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return nil }
         all.merge(saved) { _, saved in saved }
+        // Betas from late December could play from YouTube Music. Those playlists are kept as links.
+        if let source = saved["source"] as? String, MusicSource(rawValue: source) == nil {
+            all["source"] = MusicSource.background.rawValue
+        }
+        if saved["playlists"] == nil, let old = saved["ytPlaylists"] as? [[String: Any]] {
+            all["playlists"] = old.compactMap { playlist -> [String: Any]? in
+                guard let list = SavedPlaylist.list(in: playlist["url"] as? String ?? "") else { return nil }
+                return [
+                    "id": UUID().uuidString, "name": playlist["name"] as? String ?? "Playlist", "list": list,
+                ]
+            }
+        }
         guard let merged = try? JSONSerialization.data(withJSONObject: all) else { return nil }
         return try? JSONDecoder().decode(SavedState.self, from: merged)
     }

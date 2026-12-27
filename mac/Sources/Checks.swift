@@ -71,6 +71,9 @@ enum Checks {
             if let i = s.state.items.first(where: { $0.type == "system" }) {
                 out("showing \(Parts.of(i).joined(separator: ",")) graph \(i.opt("graph"))")
             }
+        case "read":  // what a settings file would turn into
+            let r = (try? Data(contentsOf: URL(fileURLWithPath: p[1]))).flatMap(SavedState.read)
+            out("read \(r.map { "\($0.source.rawValue) items \($0.items.count) lists \($0.playlists.map { $0.name + "=" + $0.list })" } ?? "nothing")")
         case "online":
             online = true
             Live.shared.cards = []
