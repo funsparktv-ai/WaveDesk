@@ -26,6 +26,11 @@ struct TodoTask: Codable, Identifiable, Equatable {
     var text: String
     var done = ""
 }  // done holds the day it was ticked
+struct SavedPlaylist: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name: String
+    var url: String
+}
 struct Layout: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
@@ -40,10 +45,14 @@ struct SavedState: Codable {
     var speed = 1.0
 
     var music = false
+    var playOnLaunch = false
     var volume = 0.5
     var source = MusicSource.background
     var songs: [String] = []  // files and folders
     var shuffle = false
+    var ytPlaylist = ""
+    var ytKeepConnected = true
+    var ytPlaylists: [SavedPlaylist] = []
 
     var items: [WidgetItem] = []
     var tasks: [TodoTask] = []
@@ -191,8 +200,10 @@ final class Store: ObservableObject {
 
     static let starting = [
         WidgetItem(type: "clock"), WidgetItem(type: "calendar", col: 1, accent: "pink"),
-        WidgetItem(type: "weather", size: "M", row: 1, accent: "yellow"), WidgetItem(type: "system", size: "M", row: 2),
-        WidgetItem(type: "countdown", size: "M", col: 2), WidgetItem(type: "music", size: "M", col: 2, row: 1),
+        WidgetItem(type: "weather", size: "M", row: 1, accent: "yellow"),
+        WidgetItem(type: "system", size: "M", row: 2),
+        WidgetItem(type: "countdown", size: "M", col: 2),
+        WidgetItem(type: "music", size: "M", col: 2, row: 1),
         WidgetItem(type: "todo", size: "M", col: 2, row: 2),
     ]
     static func sample() -> SavedState {

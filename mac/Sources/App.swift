@@ -3,7 +3,8 @@ import AppKit
 
 final class App: NSObject, NSApplicationDelegate {
     static var me: App!
-    var walls: [WallWindow] = [], link: CADisplayLink?, resting = false, asleep = false, low = false, bare = false
+    var walls: [WallWindow] = [], link: CADisplayLink?, resting = false, asleep = false, low = false,
+        bare = false
     private var watch: Timer?, turn = 0, due = 0.0
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -94,7 +95,8 @@ final class App: NSObject, NSApplicationDelegate {
     func rate() {
         if !Board.shared.carried.isEmpty {  // a dragged widget follows the mouse as smoothly as the screen can
             let most = Float(walls.first?.screen.maximumFramesPerSecond ?? 60)
-            link?.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, most), maximum: most, preferred: most)
+            link?.preferredFrameRateRange = CAFrameRateRange(
+                minimum: min(60, most), maximum: most, preferred: most)
             return
         }
         let f: Float = low ? 20 : 30
@@ -159,6 +161,7 @@ final class App: NSObject, NSApplicationDelegate {
             App.me.stir()
             App.me.look()
         }
+        if !Store.shared.state.playOnLaunch { Store.shared.state.music = false }
         SongPlayer.shared.sync()
         OtherPlayers.shared.sync()
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
